@@ -85,6 +85,39 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+/// Bandeau « MODE DÉMO » affiché en haut de l'application, pour indiquer
+/// clairement que les données sont fictives (cohérent avec l'app de l'équipe).
+class DemoBanner extends StatelessWidget {
+  const DemoBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: AppColors.warnBg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.science_outlined, size: 16, color: AppColors.warnFg),
+          SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'MODE DÉMO · données fictives, aucun serveur réel',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.warnFg,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Étiquette d'état d'activité (Actif / Désactivé / Maintenance), aux couleurs
 /// cohérentes dans tout le back-office.
 class ActivityStatusChip extends StatelessWidget {

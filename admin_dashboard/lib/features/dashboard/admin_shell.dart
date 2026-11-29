@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_widgets.dart';
 import '../../providers/providers.dart';
 
 /// Une entrée de la barre latérale.
@@ -46,19 +47,26 @@ class AdminShell extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.snow,
       drawer: isWide ? null : Drawer(child: _Sidebar(location: location)),
-      body: Row(
+      body: Column(
         children: [
-          if (isWide) _Sidebar(location: location),
+          const DemoBanner(),
           Expanded(
-            child: Column(
+            child: Row(
               children: [
-                _TopBar(title: current.label, showMenu: !isWide),
-                const Divider(height: 1),
+                if (isWide) _Sidebar(location: location),
                 Expanded(
-                  child: Container(
-                    color: AppColors.snow,
-                    padding: const EdgeInsets.all(24),
-                    child: child,
+                  child: Column(
+                    children: [
+                      _TopBar(title: current.label, showMenu: !isWide),
+                      const Divider(height: 1),
+                      Expanded(
+                        child: Container(
+                          color: AppColors.snow,
+                          padding: const EdgeInsets.all(24),
+                          child: child,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -8,6 +8,8 @@ import '../../models/enums.dart';
 import '../../providers/providers.dart';
 import 'user_form_dialog.dart';
 
+const double _kTableBreakpoint = 720;
+
 class UsersScreen extends ConsumerStatefulWidget {
   const UsersScreen({super.key});
 
@@ -22,9 +24,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   @override
   Widget build(BuildContext context) {
     final isDriver = _tab == UserRole.driver;
-    final users = isDriver
-        ? ref.watch(driversProvider)
-        : ref.watch(studentsProvider);
+    final users =
+        isDriver ? ref.watch(driversProvider) : ref.watch(studentsProvider);
 
     final q = _query.trim().toLowerCase();
     final filtered = users.where((u) {
@@ -49,18 +50,17 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
               onPressed: () => UserFormDialog.show(context, role: _tab),
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
               ),
               icon: const Icon(Icons.add, size: 20),
-              label: Text(isDriver
-                  ? 'Ajouter un chauffeur'
-                  : 'Ajouter un étudiant'),
+              label: const Text('Ajouter'),
             ),
           ],
         ),
         const SizedBox(height: 18),
-        // Onglets.
-        Row(
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
           children: [
             _Tab(
               label: 'Chauffeurs',
@@ -68,7 +68,6 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
               selected: isDriver,
               onTap: () => setState(() => _tab = UserRole.driver),
             ),
-            const SizedBox(width: 10),
             _Tab(
               label: 'Étudiants',
               count: ref.watch(studentsProvider).length,
@@ -89,31 +88,51 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        SoftCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              _TableHeader(isDriver: isDriver),
-              const Divider(height: 1),
-              if (filtered.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text('Aucun utilisateur ne correspond.',
-                      style: TextStyle(color: AppColors.muted)),
-                )
-              else
-                for (int i = 0; i < filtered.length; i++) ...[
-                  _UserRow(
-                    user: filtered[i],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (filtered.isEmpty) {
+              return const SoftCard(
+                child: Text('Aucun utilisateur ne correspond.',
+                    style: TextStyle(color: AppColors.muted)),
+              );
+            }
+            final wide = constraints.maxWidth >= _kTableBreakpoint;
+            if (wide) {
+              return SoftCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    _TableHeader(isDriver: isDriver),
+                    const Divider(height: 1),
+                    for (int i = 0; i < filtered.length; i++) ...[
+                      _UserRow(
+                        user: filtered[i],
+                        isDriver: isDriver,
+                        onEdit: () => UserFormDialog.show(context,
+                            existing: filtered[i], role: _tab),
+                        onToggle: () => _toggle(filtered[i]),
+                      ),
+                      if (i < filtered.length - 1) const Divider(height: 1),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: [
+                for (final u in filtered) ...[
+                  _UserMobileCard(
+                    user: u,
                     isDriver: isDriver,
-                    onEdit: () => UserFormDialog.show(context,
-                        existing: filtered[i], role: _tab),
-                    onToggle: () => _toggle(filtered[i]),
+                    onEdit: () =>
+                        UserFormDialog.show(context, existing: u, role: _tab),
+                    onToggle: () => _toggle(u),
                   ),
-                  if (i < filtered.length - 1) const Divider(height: 1),
+                  const SizedBox(height: 10),
                 ],
-            ],
-          ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
         Text(
@@ -161,6 +180,7 @@ class _Tab extends StatelessWidget {
                 color: selected ? AppColors.sky : AppColors.borderStrong),
           ),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 label,
@@ -194,6 +214,25 @@ class _Tab extends StatelessWidget {
     );
   }
 }
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.name});
+  final String name;
+  @override
+  Widget build(BuildContext context) {
+    return CircleAvatar(
+      radius: 16,
+      backgroundColor: AppColors.skyTintStrong,
+      child: Text(
+        name.isNotEmpty ? name[0] : '?',
+        style: const TextStyle(
+            color: AppColors.skyDeep, fontWeight: FontWeight.w700, fontSize: 13),
+      ),
+    );
+  }
+}
+
+// --- Tableau (PC) ---
 
 class _TableHeader extends StatelessWidget {
   const _TableHeader({required this.isDriver});
@@ -250,26 +289,13 @@ class _UserRow extends StatelessWidget {
             flex: 3,
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: AppColors.skyTintStrong,
-                  child: Text(
-                    user.name.isNotEmpty ? user.name[0] : '?',
-                    style: const TextStyle(
-                      color: AppColors.skyDeep,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
+                _Avatar(name: user.name),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    user.name,
-                    style: const TextStyle(
-                        color: AppColors.ink, fontWeight: FontWeight.w600),
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(user.name,
+                      style: const TextStyle(
+                          color: AppColors.ink, fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis),
                 ),
               ],
             ),
@@ -310,9 +336,8 @@ class _UserRow extends StatelessWidget {
                   tooltip: isInactive ? 'Réactiver' : 'Désactiver',
                   onPressed: onToggle,
                   icon: Icon(
-                    isInactive ? Icons.toggle_off_outlined : Icons.toggle_on,
-                    size: 22,
-                  ),
+                      isInactive ? Icons.toggle_off_outlined : Icons.toggle_on,
+                      size: 22),
                   color: isInactive ? AppColors.muted : AppColors.liveFg,
                 ),
               ],
@@ -320,6 +345,104 @@ class _UserRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+// --- Carte (mobile) ---
+
+class _UserMobileCard extends StatelessWidget {
+  const _UserMobileCard({
+    required this.user,
+    required this.isDriver,
+    required this.onEdit,
+    required this.onToggle,
+  });
+
+  final AppUser user;
+  final bool isDriver;
+  final VoidCallback onEdit;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final isInactive = user.status == ActivityStatus.inactive;
+    final idNum = (isDriver ? user.licenseNumber : user.studentNumber) ?? '—';
+    return SoftCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _Avatar(name: user.name),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(user.name,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, color: AppColors.ink),
+                    overflow: TextOverflow.ellipsis),
+              ),
+              ActivityStatusChip(status: user.status),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _InfoLine(label: 'E-mail', value: user.email),
+          const SizedBox(height: 6),
+          _InfoLine(
+              label: isDriver ? 'Permis' : 'N° étudiant', value: idNum),
+          const SizedBox(height: 6),
+          _InfoLine(label: 'Téléphone', value: user.phone ?? '—'),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Modifier'),
+              ),
+              IconButton(
+                tooltip: isInactive ? 'Réactiver' : 'Désactiver',
+                onPressed: onToggle,
+                icon: Icon(
+                    isInactive ? Icons.toggle_off_outlined : Icons.toggle_on,
+                    size: 24),
+                color: isInactive ? AppColors.muted : AppColors.liveFg,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+        ),
+        Expanded(
+          child: Text(value,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w600)),
+        ),
+      ],
     );
   }
 }

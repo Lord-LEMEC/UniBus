@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/app_widgets.dart';
 import '../../providers/providers.dart';
 
 /// Écran de connexion de l'administrateur.
@@ -41,7 +42,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.snow,
-      body: Center(
+      body: Column(
+        children: [
+          const DemoBanner(),
+          Expanded(
+            child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
@@ -203,6 +208,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ),
+            ),
+          ],
+        ),
     );
   }
 }

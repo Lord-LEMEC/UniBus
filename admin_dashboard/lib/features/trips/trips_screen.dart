@@ -9,6 +9,15 @@ import '../../models/trip.dart';
 import '../../providers/providers.dart';
 import 'trip_form_dialog.dart';
 
+const double _kTableBreakpoint = 760;
+
+(Color, Color) _statusColors(TripStatus s) => switch (s) {
+      TripStatus.scheduled => (AppColors.skyTint, AppColors.skyDeep),
+      TripStatus.active => (AppColors.liveBg, AppColors.liveFg),
+      TripStatus.completed => (AppColors.neutralBg, AppColors.neutralFg),
+      TripStatus.cancelled => (AppColors.errorBg, AppColors.errorFg),
+    };
+
 class TripsScreen extends ConsumerStatefulWidget {
   const TripsScreen({super.key});
 
@@ -51,6 +60,9 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
         ? trips
         : trips.where((t) => t.status == _filter).toList();
 
+    void setStatus(Trip t, TripStatus s) =>
+        ref.read(tripsProvider.notifier).setStatus(t.id, s);
+
     return ListView(
       children: [
         Row(
@@ -65,10 +77,10 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
               onPressed: () => TripFormDialog.show(context),
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
               ),
               icon: const Icon(Icons.add, size: 20),
-              label: const Text('Programmer un trajet'),
+              label: const Text('Programmer'),
             ),
           ],
         ),
@@ -91,35 +103,54 @@ class _TripsScreenState extends ConsumerState<TripsScreen> {
           ],
         ),
         const SizedBox(height: 18),
-        SoftCard(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              const _TableHeader(),
-              const Divider(height: 1),
-              if (filtered.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text('Aucun trajet.',
-                      style: TextStyle(color: AppColors.muted)),
-                )
-              else
-                for (int i = 0; i < filtered.length; i++) ...[
-                  _TripRow(
-                    trip: filtered[i],
-                    lineName: lineName(filtered[i].lineId),
-                    busLabel: busLabel(filtered[i].busId),
-                    driverName: driverName(filtered[i].driverId),
-                    onEdit: () =>
-                        TripFormDialog.show(context, existing: filtered[i]),
-                    onSetStatus: (s) => ref
-                        .read(tripsProvider.notifier)
-                        .setStatus(filtered[i].id, s),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            if (filtered.isEmpty) {
+              return const SoftCard(
+                child: Text('Aucun trajet.',
+                    style: TextStyle(color: AppColors.muted)),
+              );
+            }
+            final wide = constraints.maxWidth >= _kTableBreakpoint;
+            if (wide) {
+              return SoftCard(
+                padding: EdgeInsets.zero,
+                child: Column(
+                  children: [
+                    const _TableHeader(),
+                    const Divider(height: 1),
+                    for (int i = 0; i < filtered.length; i++) ...[
+                      _TripRow(
+                        trip: filtered[i],
+                        lineName: lineName(filtered[i].lineId),
+                        busLabel: busLabel(filtered[i].busId),
+                        driverName: driverName(filtered[i].driverId),
+                        onEdit: () =>
+                            TripFormDialog.show(context, existing: filtered[i]),
+                        onSetStatus: (s) => setStatus(filtered[i], s),
+                      ),
+                      if (i < filtered.length - 1) const Divider(height: 1),
+                    ],
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: [
+                for (final t in filtered) ...[
+                  _TripMobileCard(
+                    trip: t,
+                    lineName: lineName(t.lineId),
+                    busLabel: busLabel(t.busId),
+                    driverName: driverName(t.driverId),
+                    onEdit: () => TripFormDialog.show(context, existing: t),
+                    onSetStatus: (s) => setStatus(t, s),
                   ),
-                  if (i < filtered.length - 1) const Divider(height: 1),
+                  const SizedBox(height: 10),
                 ],
-            ],
-          ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -166,6 +197,40 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+class _StatusActionsMenu extends StatelessWidget {
+  const _StatusActionsMenu({required this.onEdit, required this.onSetStatus});
+  final VoidCallback onEdit;
+  final void Function(TripStatus) onSetStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: 'Actions',
+      icon: const Icon(Icons.more_vert, color: AppColors.muted),
+      onSelected: (value) {
+        switch (value) {
+          case 'edit':
+            onEdit();
+          case 'active':
+            onSetStatus(TripStatus.active);
+          case 'completed':
+            onSetStatus(TripStatus.completed);
+          case 'cancelled':
+            onSetStatus(TripStatus.cancelled);
+        }
+      },
+      itemBuilder: (context) => const [
+        PopupMenuItem(value: 'edit', child: Text('Modifier')),
+        PopupMenuItem(value: 'active', child: Text('Marquer en cours')),
+        PopupMenuItem(value: 'completed', child: Text('Terminer')),
+        PopupMenuItem(value: 'cancelled', child: Text('Annuler')),
+      ],
+    );
+  }
+}
+
+// --- Tableau (PC) ---
+
 class _TableHeader extends StatelessWidget {
   const _TableHeader();
 
@@ -210,13 +275,6 @@ class _TripRow extends StatelessWidget {
   final VoidCallback onEdit;
   final void Function(TripStatus) onSetStatus;
 
-  (Color, Color) _statusColors(TripStatus s) => switch (s) {
-        TripStatus.scheduled => (AppColors.skyTint, AppColors.skyDeep),
-        TripStatus.active => (AppColors.liveBg, AppColors.liveFg),
-        TripStatus.completed => (AppColors.neutralBg, AppColors.neutralFg),
-        TripStatus.cancelled => (AppColors.errorBg, AppColors.errorFg),
-      };
-
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = _statusColors(trip.status);
@@ -232,8 +290,7 @@ class _TripRow extends StatelessWidget {
           ),
           Expanded(
             flex: 2,
-            child: Text(busLabel,
-                style: const TextStyle(color: AppColors.ink)),
+            child: Text(busLabel, style: const TextStyle(color: AppColors.ink)),
           ),
           Expanded(
             flex: 3,
@@ -258,30 +315,96 @@ class _TripRow extends StatelessWidget {
           ),
           SizedBox(
             width: 56,
-            child: PopupMenuButton<String>(
-              tooltip: 'Actions',
-              icon: const Icon(Icons.more_vert, color: AppColors.muted),
-              onSelected: (value) {
-                if (value == 'edit') {
-                  onEdit();
-                } else if (value == 'active') {
-                  onSetStatus(TripStatus.active);
-                } else if (value == 'completed') {
-                  onSetStatus(TripStatus.completed);
-                } else if (value == 'cancelled') {
-                  onSetStatus(TripStatus.cancelled);
-                }
-              },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'edit', child: Text('Modifier')),
-                PopupMenuItem(value: 'active', child: Text('Marquer en cours')),
-                PopupMenuItem(value: 'completed', child: Text('Terminer')),
-                PopupMenuItem(value: 'cancelled', child: Text('Annuler')),
-              ],
-            ),
+            child: _StatusActionsMenu(onEdit: onEdit, onSetStatus: onSetStatus),
           ),
         ],
       ),
+    );
+  }
+}
+
+// --- Carte (mobile) ---
+
+class _TripMobileCard extends StatelessWidget {
+  const _TripMobileCard({
+    required this.trip,
+    required this.lineName,
+    required this.busLabel,
+    required this.driverName,
+    required this.onEdit,
+    required this.onSetStatus,
+  });
+
+  final Trip trip;
+  final String lineName;
+  final String busLabel;
+  final String driverName;
+  final VoidCallback onEdit;
+  final void Function(TripStatus) onSetStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = _statusColors(trip.status);
+    return SoftCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text('$lineName · $busLabel',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, color: AppColors.ink)),
+              ),
+              StatusChip(
+                  label: trip.status.label, background: bg, foreground: fg),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _InfoLine(label: 'Chauffeur', value: driverName),
+          const SizedBox(height: 6),
+          _InfoLine(
+            label: 'Départ',
+            value:
+                DateFormat('d MMM yyyy, HH:mm', 'fr_FR').format(trip.startTime),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              _StatusActionsMenu(onEdit: onEdit, onSetStatus: onSetStatus),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 90,
+          child: Text(label,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+        ),
+        Expanded(
+          child: Text(value,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w600)),
+        ),
+      ],
     );
   }
 }
