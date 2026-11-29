@@ -1,0 +1,37 @@
+{
+  "version": 8,
+  "name": "UniBus Nocturne",
+  "sources": {
+    "openmaptiles": {
+      "type": "vector",
+      "tiles": ["https://api.maptiler.com/tiles/v3/{z}/{x}/{y}.pbf?key=VOTRE_CLE"],
+      "maxzoom": 14
+    }
+  },
+  "layers": [
+    {"id": "fond", "type": "background", "paint": {"background-color": "#0F172A"}},
+    {"id": "parcs", "type": "fill", "source": "openmaptiles", "source-layer": "park",
+      "paint": {"fill-color": "#13282F"}},
+    {"id": "vegetation", "type": "fill", "source": "openmaptiles", "source-layer": "landcover",
+      "filter": ["match", ["get", "class"], ["grass", "wood"], true, false],
+      "paint": {"fill-color": "#13282F"}},
+    {"id": "eau", "type": "fill", "source": "openmaptiles", "source-layer": "water",
+      "paint": {"fill-color": "#0B2A5B"}},
+    {"id": "cours-eau", "type": "line", "source": "openmaptiles", "source-layer": "waterway",
+      "paint": {"line-color": "#0B2A5B", "line-width": 1}},
+    {"id": "rues", "type": "line", "source": "openmaptiles", "source-layer": "transportation",
+      "minzoom": 13,
+      "filter": ["match", ["get", "class"], ["minor", "service"], true, false],
+      "paint": {"line-color": "#1B2742",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.4, 16, 2, 19, 8]}},
+    {"id": "axes", "type": "line", "source": "openmaptiles", "source-layer": "transportation",
+      "filter": ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary"], true, false],
+      "paint": {"line-color": "#26365A",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 8, 0.5, 12, 1.5, 16, 5, 19, 14]}},
+    {"id": "quartiers", "type": "symbol", "source": "openmaptiles", "source-layer": "place",
+      "minzoom": 11,
+      "filter": ["match", ["get", "class"], ["suburb", "neighbourhood", "town", "city"], true, false],
+      "layout": {"text-field": "{name}", "text-size": 12, "text-font": ["Noto Sans Regular"]},
+      "paint": {"text-color": "#8FA0BC", "text-halo-color": "#0F172A", "text-halo-width": 1.5}}
+  ]
+}
