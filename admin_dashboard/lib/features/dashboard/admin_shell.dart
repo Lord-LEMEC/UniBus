@@ -168,7 +168,14 @@ class _NavTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => context.go(item.route),
+          onTap: () {
+            context.go(item.route);
+            // Sur téléphone, referme le tiroir pour voir tout de suite la page.
+            final scaffold = Scaffold.maybeOf(context);
+            if (scaffold?.isDrawerOpen ?? false) {
+              scaffold!.closeDrawer();
+            }
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
