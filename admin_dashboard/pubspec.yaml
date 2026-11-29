@@ -1,0 +1,40 @@
+name: admin_dashboard
+description: Portail Administrateur UniBus (Flutter Web, Membre 4).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  # Flutter 3.27 ou plus récent (Dart 3.6+). Mêmes contraintes que l'app mobile de l'équipe.
+  sdk: ">=3.6.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Mêmes versions que l'app mobile de l'équipe, pour la cohérence du dépôt.
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.2.0
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  intl: ^0.19.0
+  # Prévus par le cahier des charges, branchés dans les étapes suivantes :
+  # dio (API REST), socket_io_client (temps réel), fl_chart (statistiques)
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  # Police Inter : placer les fichiers dans assets/fonts/ puis décommenter.
+  # Sans eux, l'application utilise la police système (même rendu que l'app mobile).
+  # fonts:
+  #   - family: Inter
+  #     fonts:
+  #       - asset: assets/fonts/Inter-Regular.ttf
+  #       - asset: assets/fonts/Inter-Medium.ttf
+  #         weight: 500
+  #       - asset: assets/fonts/Inter-SemiBold.ttf
+  #         weight: 600
+  #       - asset: assets/fonts/Inter-Bold.ttf
+  #         weight: 700
