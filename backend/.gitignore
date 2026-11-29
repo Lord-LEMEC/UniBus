@@ -11,4 +11,4 @@ coverage/
 # Divers
 .DS_Store
 *.log
-/generated/prisma
+/src/generated
