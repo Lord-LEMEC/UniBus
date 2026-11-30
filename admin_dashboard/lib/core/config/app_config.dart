@@ -15,13 +15,18 @@ class AppConfig {
     defaultValue: 'http://localhost:3000/api/v1',
   );
 
-  /// URL des tuiles de la carte. Le serveur public d'OpenStreetMap est limité
-  /// aux tests : en production, utiliser un fournisseur de tuiles adapté
-  /// (cahier des charges, §3.1) via `--dart-define=TILE_URL=...`.
+  /// URL des tuiles de la carte. Fond « Esri World Street » : rendu clair et
+  /// soigné (rues + noms), libre et SANS clé API — fiable pour la démo.
+  /// En production, un autre fournisseur peut être injecté via
+  /// `--dart-define=TILE_URL=...` (cahier des charges, §3.1).
   static const String tileUrl = String.fromEnvironment(
     'TILE_URL',
-    defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    defaultValue:
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
   );
+
+  /// Attribution obligatoire du fond de carte.
+  static const String mapAttribution = '© Esri · © OpenStreetMap';
 
   static const String userAgentPackage = 'com.unibus.admin';
 

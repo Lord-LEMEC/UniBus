@@ -66,8 +66,9 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
                   for (final bus in buses)
                     Marker(
                       point: bus.position!,
-                      width: 46,
-                      height: 46,
+                      width: 84,
+                      height: 92,
+                      alignment: Alignment.bottomCenter,
                       child: _BusMarker(
                         number: bus.number,
                         color: _freshnessStyle(bus.freshnessAt(now)).color,
@@ -79,6 +80,22 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
                 ],
               ),
             ],
+          ),
+          // Attribution du fond de carte (obligatoire).
+          Positioned(
+            right: 6,
+            bottom: 4,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text(
+                AppConfig.mapAttribution,
+                style: TextStyle(fontSize: 9, color: AppColors.muted),
+              ),
+            ),
           ),
           // Légende.
           Positioned(
@@ -171,17 +188,15 @@ class _BusMarker extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Pastille avec le numéro du bus.
           Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
               color: color,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2.5),
+              borderRadius: BorderRadius.circular(999),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.2),
+                  color: color.withValues(alpha: 0.4),
                   blurRadius: 4,
                   offset: const Offset(0, 2),
                 ),
@@ -191,12 +206,37 @@ class _BusMarker extends StatelessWidget {
               number,
               style: const TextStyle(
                 color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+                letterSpacing: 0.5,
               ),
             ),
           ),
-          Icon(Icons.arrow_drop_down, color: color, size: 16),
+          const SizedBox(height: 3),
+          // Gros rond lumineux avec l'icône du bus (style carte étudiant).
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.5),
+                  blurRadius: 12,
+                  spreadRadius: 2,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.directions_bus_rounded,
+              size: 24,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );

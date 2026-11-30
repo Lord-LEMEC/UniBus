@@ -65,28 +65,30 @@ class DashboardScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 16),
 
-        // Grille de cartes responsive.
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final columns = width >= 1100
-                ? 4
-                : width >= 760
-                    ? 3
-                    : width >= 480
-                        ? 2
-                        : 1;
-            const gap = 16.0;
-            final cardWidth = (width - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final c in cards)
-                  SizedBox(width: cardWidth, child: c),
-              ],
-            );
-          },
+        // Grille de cartes « liquid glass » sur fond décoratif.
+        GlassBackdrop(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final columns = width >= 1100
+                  ? 4
+                  : width >= 760
+                      ? 3
+                      : width >= 480
+                          ? 2
+                          : 1;
+              const gap = 16.0;
+              final cardWidth = (width - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final c in cards)
+                    SizedBox(width: cardWidth, child: c),
+                ],
+              );
+            },
+          ),
         ),
 
         const SizedBox(height: 28),
