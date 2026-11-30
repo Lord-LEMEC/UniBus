@@ -55,10 +55,17 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
             options: const MapOptions(
               initialCenter: AppConfig.initialMapCenter,
               initialZoom: AppConfig.initialMapZoom,
+              backgroundColor: Color(0xFF0F172A),
             ),
             children: [
+              // Fond sombre « nocturne ».
               TileLayer(
                 urlTemplate: AppConfig.tileUrl,
+                userAgentPackageName: AppConfig.userAgentPackage,
+              ),
+              // Noms de rues / lieux par-dessus le fond.
+              TileLayer(
+                urlTemplate: AppConfig.tileLabelsUrl,
                 userAgentPackageName: AppConfig.userAgentPackage,
               ),
               MarkerLayer(
