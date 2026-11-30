@@ -91,7 +91,7 @@ async function main() {
 
   await prisma.trip.upsert({
     where: { id: ID.trip },
-    update: {},
+    update: { status: 'SCHEDULED', startedAt: null, endedAt: null, scheduledStart: new Date() },
     create: { id: ID.trip, busId: bus.id, driverId: driverUser.driver!.id, routeId: ID.route, scheduledStart: new Date() },
   });
 

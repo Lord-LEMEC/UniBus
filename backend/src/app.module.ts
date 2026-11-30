@@ -8,6 +8,7 @@ import { BusesModule } from './buses/buses.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { StopsModule } from './stops/stops.module';
 import { RoutesModule } from './routes/routes.module';
+import { TripsModule } from './trips/trips.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { RoutesModule } from './routes/routes.module';
     BusesModule,
     StopsModule,
     RoutesModule,
+    TripsModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
