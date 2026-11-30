@@ -25,7 +25,8 @@ const List<_NavItem> _navItems = [
 ];
 
 /// Ossature du back-office : barre latérale (gauche) + en-tête + contenu.
-/// Sur petit écran, la barre latérale se replie dans un tiroir.
+/// Sur petit écran, la barre latérale se replie dans un tiroir qui se referme
+/// automatiquement dès qu'on choisit une entrée du menu.
 class AdminShell extends ConsumerWidget {
   const AdminShell({
     super.key,

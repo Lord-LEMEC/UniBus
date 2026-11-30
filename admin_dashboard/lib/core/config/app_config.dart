@@ -15,19 +15,34 @@ class AppConfig {
     defaultValue: 'http://localhost:3000/api/v1',
   );
 
-  /// Fond de carte SOMBRE « nocturne » (Esri Dark Gray), dans l'esprit de la
-  /// carte de l'app étudiant. Libre et SANS clé API — fiable pour la démo.
-  /// En production, un autre fournisseur peut être injecté via
-  /// `--dart-define=TILE_URL=...` (cahier des charges, §3.1).
-  static const String tileUrl = String.fromEnvironment(
-    'TILE_URL',
+  // ── Fonds de carte (type Google Maps : Par défaut / Satellite / Relief) ──
+  // Tous servis par Esri, libres et SANS clé API — fiables pour la démo.
+  // En production, le fond « Par défaut » peut être remplacé via
+  // `--dart-define=TILE_URL=...` (cahier des charges, §3.1).
+
+  /// Par défaut : carte « nocturne » de l'app étudiant (tuiles vectorielles).
+  /// Source des tuiles vectorielles MapTiler (clé de l'équipe, surchargée en
+  /// production via `--dart-define=VECTOR_TILES_URL=...`).
+  static const String vectorTilesUrl = String.fromEnvironment(
+    'VECTOR_TILES_URL',
     defaultValue:
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+        'https://api.maptiler.com/tiles/v3/{z}/{x}/{y}.pbf?key=SVXYtA6VUhm3al05nxhi',
   );
 
-  /// Couche de libellés (noms de rues / lieux) posée par-dessus le fond sombre.
-  static const String tileLabelsUrl =
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
+  /// Fichier de style « nocturne » (repris du zip de l'équipe).
+  static const String nocturneStyleAsset = 'assets/map/unibus_nocturne.json';
+
+  /// Satellite : imagerie aérienne.
+  static const String mapSatelliteUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+
+  /// Libellés (villes/lieux) posés par-dessus le satellite pour la lisibilité.
+  static const String mapSatelliteLabelsUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+
+  /// Relief : carte topographique (terrain + rues).
+  static const String mapReliefUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
 
   /// Attribution obligatoire du fond de carte.
   static const String mapAttribution = '© Esri';

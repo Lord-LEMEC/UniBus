@@ -7,6 +7,7 @@ import '../../models/enums.dart';
 import '../../providers/providers.dart';
 import '../config/app_config.dart';
 import '../theme/app_colors.dart';
+import 'nocturne_map_layer.dart';
 
 /// Couleurs associées à la fraîcheur d'une position (cahier des charges §6.4).
 ({Color color, String label}) _freshnessStyle(PositionFreshness f) {
@@ -17,9 +18,23 @@ import '../theme/app_colors.dart';
   };
 }
 
+/// Types de carte proposés (comme dans Google Maps).
+enum _MapStyle {
+  standard('Par défaut', Icons.map_outlined),
+  satellite('Satellite', Icons.satellite_alt_outlined),
+  relief('Relief', Icons.terrain_outlined);
+
+  const _MapStyle(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
 /// Carte temps réel des bus en circulation. Partagée par le tableau de bord
 /// et l'écran de supervision. Chaque bus est un marqueur coloré selon la
 /// fraîcheur de sa dernière position.
+///
+/// Un bouton flottant permet de changer de type de carte (Par défaut /
+/// Satellite / Relief), à la manière de Google Maps.
 ///
 /// StatefulWidget avec son PROPRE MapController et une clé unique ([tag]) :
 /// indispensable pour éviter le conflit « Duplicate GlobalKey » quand deux
@@ -38,6 +53,36 @@ class LiveBusMap extends ConsumerStatefulWidget {
 
 class _LiveBusMapState extends ConsumerState<LiveBusMap> {
   final MapController _mapController = MapController();
+  _MapStyle _style = _MapStyle.standard;
+  bool _pickerOpen = false;
+
+  /// Couches de tuiles correspondant au type de carte sélectionné.
+  List<Widget> _baseLayers() {
+    switch (_style) {
+      case _MapStyle.standard:
+        // Carte « nocturne » de l'équipe (tuiles vectorielles).
+        return [const NocturneMapLayer()];
+      case _MapStyle.satellite:
+        return [
+          TileLayer(
+            urlTemplate: AppConfig.mapSatelliteUrl,
+            userAgentPackageName: AppConfig.userAgentPackage,
+          ),
+          // Noms de villes / lieux par-dessus l'imagerie.
+          TileLayer(
+            urlTemplate: AppConfig.mapSatelliteLabelsUrl,
+            userAgentPackageName: AppConfig.userAgentPackage,
+          ),
+        ];
+      case _MapStyle.relief:
+        return [
+          TileLayer(
+            urlTemplate: AppConfig.mapReliefUrl,
+            userAgentPackageName: AppConfig.userAgentPackage,
+          ),
+        ];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,22 +97,18 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
           FlutterMap(
             key: ValueKey('busmap-${widget.tag}'),
             mapController: _mapController,
-            options: const MapOptions(
+            options: MapOptions(
               initialCenter: AppConfig.initialMapCenter,
               initialZoom: AppConfig.initialMapZoom,
-              backgroundColor: Color(0xFF0F172A),
+              backgroundColor: _style == _MapStyle.standard
+                  ? const Color(0xFF0F172A)
+                  : AppColors.mapBackground,
+              onTap: (_, __) {
+                if (_pickerOpen) setState(() => _pickerOpen = false);
+              },
             ),
             children: [
-              // Fond sombre « nocturne ».
-              TileLayer(
-                urlTemplate: AppConfig.tileUrl,
-                userAgentPackageName: AppConfig.userAgentPackage,
-              ),
-              // Noms de rues / lieux par-dessus le fond.
-              TileLayer(
-                urlTemplate: AppConfig.tileLabelsUrl,
-                userAgentPackageName: AppConfig.userAgentPackage,
-              ),
+              ..._baseLayers(),
               MarkerLayer(
                 markers: [
                   for (final bus in buses)
@@ -90,24 +131,26 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
           ),
           // Attribution du fond de carte (obligatoire).
           Positioned(
-            right: 6,
+            left: 6,
             bottom: 4,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.7),
+                color: Colors.white.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: const Text(
-                AppConfig.mapAttribution,
-                style: TextStyle(fontSize: 9, color: AppColors.muted),
+              child: Text(
+                _style == _MapStyle.standard
+                    ? '© MapTiler · © OpenStreetMap'
+                    : '© Esri',
+                style: const TextStyle(fontSize: 9, color: AppColors.muted),
               ),
             ),
           ),
           // Légende.
           Positioned(
             left: 12,
-            bottom: 12,
+            bottom: 24,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
@@ -173,6 +216,186 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
                   ),
                 ],
               ),
+            ),
+          ),
+          // Bouton « type de carte », juste sous le compteur de bus
+          // (en haut à droite, comme les contrôles de Google Maps).
+          Positioned(
+            right: 12,
+            top: 58,
+            child: _MapStyleButton(
+              current: _style,
+              onPressed: () => setState(() => _pickerOpen = !_pickerOpen),
+            ),
+          ),
+          // Panneau de sélection du type de carte (s'ouvre sous le bouton).
+          if (_pickerOpen)
+            Positioned(
+              right: 12,
+              top: 112,
+              child: _MapStylePicker(
+                current: _style,
+                onSelect: (s) => setState(() {
+                  _style = s;
+                  _pickerOpen = false;
+                }),
+                onClose: () => setState(() => _pickerOpen = false),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bouton rond flottant pour ouvrir le sélecteur de type de carte.
+class _MapStyleButton extends StatelessWidget {
+  const _MapStyleButton({required this.current, required this.onPressed});
+
+  final _MapStyle current;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.card,
+      shape: const CircleBorder(),
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.25),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onPressed,
+        child: Container(
+          width: 46,
+          height: 46,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Icon(Icons.layers_outlined,
+              color: AppColors.skyDeep, size: 24),
+        ),
+      ),
+    );
+  }
+}
+
+/// Panneau « Type de carte » : Par défaut / Satellite / Relief.
+class _MapStylePicker extends StatelessWidget {
+  const _MapStylePicker({
+    required this.current,
+    required this.onSelect,
+    required this.onClose,
+  });
+
+  final _MapStyle current;
+  final ValueChanged<_MapStyle> onSelect;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 244,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Type de carte',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: onClose,
+                child: const Icon(Icons.close,
+                    size: 18, color: AppColors.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final s in _MapStyle.values) ...[
+                Expanded(
+                  child: _StyleOption(
+                    style: s,
+                    selected: s == current,
+                    onTap: () => onSelect(s),
+                  ),
+                ),
+                if (s != _MapStyle.values.last) const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StyleOption extends StatelessWidget {
+  const _StyleOption({
+    required this.style,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _MapStyle style;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? AppColors.skyTint : AppColors.snow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? AppColors.sky : AppColors.border,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Icon(
+              style.icon,
+              size: 26,
+              color: selected ? AppColors.skyDeep : AppColors.muted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            style.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? AppColors.skyDeep : AppColors.muted,
             ),
           ),
         ],

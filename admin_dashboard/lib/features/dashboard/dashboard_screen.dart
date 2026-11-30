@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,32 +30,69 @@ class DashboardScreen extends ConsumerWidget {
 
     return ListView(
       children: [
-        // Bandeau d'accueil.
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(
-              colors: [AppColors.sky, AppColors.skyDeep],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        // Bandeau d'accueil « liquid glass » : base colorée + verre dépoli.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: Stack(
             children: [
-              Text(
-                'Bonjour, ${admin?.name ?? 'Administrateur'} 👋',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.ink,
+              // Base colorée vive (ce que le flou vient dépolir).
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [AppColors.sky, AppColors.skyDeep],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Vue d\'ensemble du réseau UniBus en temps réel.',
-                style: TextStyle(fontSize: 14, color: AppColors.ink),
+              Positioned(
+                  top: -30, right: 60, child: _softBlob(Colors.white, 150, 0.28)),
+              Positioned(
+                  bottom: -40,
+                  left: 140,
+                  child: _softBlob(AppColors.gold, 170, 0.30)),
+              // Couche de verre dépoli par-dessus.
+              BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.22),
+                        Colors.white.withValues(alpha: 0.05),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.45),
+                      width: 1.4,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Bonjour, ${admin?.name ?? 'Administrateur'} 👋',
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Vue d\'ensemble du réseau UniBus en temps réel.',
+                        style: TextStyle(fontSize: 14, color: AppColors.ink),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -105,4 +144,23 @@ class DashboardScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Halo diffus coloré, utilisé en décor derrière le verre dépoli.
+Widget _softBlob(Color color, double size, double alpha) {
+  return IgnorePointer(
+    child: Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            color.withValues(alpha: alpha),
+            color.withValues(alpha: 0.0),
+          ],
+        ),
+      ),
+    ),
+  );
 }
