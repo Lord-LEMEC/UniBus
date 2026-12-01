@@ -7,20 +7,22 @@ import '../../models/enums.dart';
 import '../../providers/providers.dart';
 import '../config/app_config.dart';
 import '../theme/app_colors.dart';
-import 'nocturne_map_layer.dart';
 
 /// Couleurs associées à la fraîcheur d'une position (cahier des charges §6.4).
 ({Color color, String label}) _freshnessStyle(PositionFreshness f) {
   return switch (f) {
     PositionFreshness.live => (color: AppColors.liveFg, label: 'En direct'),
-    PositionFreshness.stale => (color: AppColors.warnFg, label: 'Non actualisée'),
+    PositionFreshness.stale =>
+      (color: AppColors.warnFg, label: 'Non actualisée'),
     PositionFreshness.unavailable => (color: AppColors.stale, label: 'Hors ligne'),
   };
 }
 
-/// Types de carte proposés (comme dans Google Maps).
+/// Types de carte proposés. Fonds MapTiler (détaillés : rues, POI, bâtiments)
+/// pour Nocturne/Clair, imagerie Esri pour Satellite/Relief.
 enum _MapStyle {
-  standard('Par défaut', Icons.map_outlined),
+  nocturne('Nocturne', Icons.dark_mode_outlined),
+  clair('Clair', Icons.map_outlined),
   satellite('Satellite', Icons.satellite_alt_outlined),
   relief('Relief', Icons.terrain_outlined);
 
@@ -29,11 +31,10 @@ enum _MapStyle {
   final IconData icon;
 }
 
-/// Carte temps réel des bus en circulation. Partagée par le tableau de bord
-/// et l'écran de supervision. Chaque bus est un marqueur coloré selon la
-/// fraîcheur de sa dernière position.
+/// Carte temps réel des bus en circulation (flutter_map + MapTiler).
+/// Partagée par le tableau de bord et la supervision.
 ///
-/// Un bouton flottant permet de changer de type de carte (Par défaut /
+/// Un bouton flottant permet de changer de type de carte (Nocturne / Clair /
 /// Satellite / Relief), à la manière de Google Maps.
 ///
 /// StatefulWidget avec son PROPRE MapController et une clé unique ([tag]) :
@@ -53,42 +54,38 @@ class LiveBusMap extends ConsumerStatefulWidget {
 
 class _LiveBusMapState extends ConsumerState<LiveBusMap> {
   final MapController _mapController = MapController();
-  _MapStyle _style = _MapStyle.standard;
+  _MapStyle _style = _MapStyle.nocturne;
   bool _pickerOpen = false;
 
-  /// Couches de tuiles correspondant au type de carte sélectionné.
+  bool get _isDark => _style == _MapStyle.nocturne;
+
+  String get _attribution => switch (_style) {
+        _MapStyle.nocturne || _MapStyle.clair => '© MapTiler · © OpenStreetMap',
+        _MapStyle.satellite || _MapStyle.relief => '© Esri',
+      };
+
+  /// Couches de tuiles selon le type de carte.
   List<Widget> _baseLayers() {
+    final ua = AppConfig.userAgentPackage;
     switch (_style) {
-      case _MapStyle.standard:
-        // Carte « nocturne » de l'équipe (tuiles vectorielles).
-        return [const NocturneMapLayer()];
+      case _MapStyle.nocturne:
+        return [TileLayer(urlTemplate: AppConfig.mapNocturneUrl, userAgentPackageName: ua)];
+      case _MapStyle.clair:
+        return [TileLayer(urlTemplate: AppConfig.mapLightUrl, userAgentPackageName: ua)];
       case _MapStyle.satellite:
         return [
-          TileLayer(
-            urlTemplate: AppConfig.mapSatelliteUrl,
-            userAgentPackageName: AppConfig.userAgentPackage,
-          ),
-          // Noms de villes / lieux par-dessus l'imagerie.
-          TileLayer(
-            urlTemplate: AppConfig.mapSatelliteLabelsUrl,
-            userAgentPackageName: AppConfig.userAgentPackage,
-          ),
+          TileLayer(urlTemplate: AppConfig.mapSatelliteUrl, userAgentPackageName: ua),
+          TileLayer(urlTemplate: AppConfig.mapSatelliteLabelsUrl, userAgentPackageName: ua),
         ];
       case _MapStyle.relief:
-        return [
-          TileLayer(
-            urlTemplate: AppConfig.mapReliefUrl,
-            userAgentPackageName: AppConfig.userAgentPackage,
-          ),
-        ];
+        return [TileLayer(urlTemplate: AppConfig.mapReliefUrl, userAgentPackageName: ua)];
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(clockProvider).value ?? DateTime.now();
-    final buses =
-        ref.watch(busesProvider).where((b) => b.isOnRoad).toList();
+    final buses = ref.watch(busesProvider).where((b) => b.isOnRoad).toList();
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
@@ -100,9 +97,8 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
             options: MapOptions(
               initialCenter: AppConfig.initialMapCenter,
               initialZoom: AppConfig.initialMapZoom,
-              backgroundColor: _style == _MapStyle.standard
-                  ? const Color(0xFF0F172A)
-                  : AppColors.mapBackground,
+              backgroundColor:
+                  _isDark ? const Color(0xFF0F172A) : AppColors.mapBackground,
               onTap: (_, __) {
                 if (_pickerOpen) setState(() => _pickerOpen = false);
               },
@@ -129,7 +125,7 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
               ),
             ],
           ),
-          // Attribution du fond de carte (obligatoire).
+          // Attribution (obligatoire).
           Positioned(
             left: 6,
             bottom: 4,
@@ -140,9 +136,7 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                _style == _MapStyle.standard
-                    ? '© MapTiler · © OpenStreetMap'
-                    : '© Esri',
+                _attribution,
                 style: const TextStyle(fontSize: 9, color: AppColors.muted),
               ),
             ),
@@ -157,6 +151,11 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
                 color: AppColors.card,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 8),
+                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -189,7 +188,7 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
               ),
             ),
           ),
-          // Compteur de bus affichés.
+          // Compteur de bus.
           Positioned(
             right: 12,
             top: 12,
@@ -199,6 +198,11 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
                 color: AppColors.card,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 8),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -218,17 +222,14 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
               ),
             ),
           ),
-          // Bouton « type de carte », juste sous le compteur de bus
-          // (en haut à droite, comme les contrôles de Google Maps).
+          // Bouton « type de carte », sous le compteur.
           Positioned(
             right: 12,
             top: 58,
             child: _MapStyleButton(
-              current: _style,
               onPressed: () => setState(() => _pickerOpen = !_pickerOpen),
             ),
           ),
-          // Panneau de sélection du type de carte (s'ouvre sous le bouton).
           if (_pickerOpen)
             Positioned(
               right: 12,
@@ -250,9 +251,7 @@ class _LiveBusMapState extends ConsumerState<LiveBusMap> {
 
 /// Bouton rond flottant pour ouvrir le sélecteur de type de carte.
 class _MapStyleButton extends StatelessWidget {
-  const _MapStyleButton({required this.current, required this.onPressed});
-
-  final _MapStyle current;
+  const _MapStyleButton({required this.onPressed});
   final VoidCallback onPressed;
 
   @override
@@ -281,7 +280,7 @@ class _MapStyleButton extends StatelessWidget {
   }
 }
 
-/// Panneau « Type de carte » : Par défaut / Satellite / Relief.
+/// Panneau « Type de carte » : Nocturne / Clair / Satellite / Relief.
 class _MapStylePicker extends StatelessWidget {
   const _MapStylePicker({
     required this.current,
@@ -296,7 +295,7 @@ class _MapStylePicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 244,
+      width: 268,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
         color: AppColors.card,
@@ -328,8 +327,8 @@ class _MapStylePicker extends StatelessWidget {
               ),
               GestureDetector(
                 onTap: onClose,
-                child: const Icon(Icons.close,
-                    size: 18, color: AppColors.muted),
+                child:
+                    const Icon(Icons.close, size: 18, color: AppColors.muted),
               ),
             ],
           ),
@@ -344,7 +343,7 @@ class _MapStylePicker extends StatelessWidget {
                     onTap: () => onSelect(s),
                   ),
                 ),
-                if (s != _MapStyle.values.last) const SizedBox(width: 8),
+                if (s != _MapStyle.values.last) const SizedBox(width: 6),
               ],
             ],
           ),
@@ -372,7 +371,7 @@ class _StyleOption extends StatelessWidget {
       child: Column(
         children: [
           Container(
-            height: 56,
+            height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? AppColors.skyTint : AppColors.snow,
@@ -384,7 +383,7 @@ class _StyleOption extends StatelessWidget {
             ),
             child: Icon(
               style.icon,
-              size: 26,
+              size: 24,
               color: selected ? AppColors.skyDeep : AppColors.muted,
             ),
           ),
@@ -393,7 +392,7 @@ class _StyleOption extends StatelessWidget {
             style.label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10.5,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               color: selected ? AppColors.skyDeep : AppColors.muted,
             ),
@@ -443,7 +442,7 @@ class _BusMarker extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          // Gros rond lumineux avec l'icône du bus (style carte étudiant).
+          // Gros rond lumineux avec l'icône du bus.
           Container(
             width: 44,
             height: 44,

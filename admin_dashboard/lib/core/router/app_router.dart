@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/authentication/login_screen.dart';
+import '../../features/authentication/register_screen.dart';
 import '../../features/buses/buses_screen.dart';
 import '../../features/dashboard/admin_shell.dart';
 import '../../features/dashboard/dashboard_screen.dart';
@@ -25,15 +26,20 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     redirect: (context, state) {
       final loggedIn = ref.read(isAuthenticatedProvider);
-      final onLogin = state.matchedLocation == '/login';
-      if (!loggedIn) return onLogin ? null : '/login';
-      if (onLogin) return '/dashboard';
+      final loc = state.matchedLocation;
+      final onAuthPage = loc == '/login' || loc == '/inscription';
+      if (!loggedIn) return onAuthPage ? null : '/login';
+      if (onAuthPage) return '/dashboard';
       return null;
     },
     routes: [
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/inscription',
+        builder: (context, state) => const RegisterScreen(),
       ),
       // Ossature commune (barre latérale + en-tête) autour des pages internes.
       ShellRoute(

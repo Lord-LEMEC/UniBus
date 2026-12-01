@@ -32,6 +32,21 @@ class AppConfig {
   /// Fichier de style « nocturne » (repris du zip de l'équipe).
   static const String nocturneStyleAsset = 'assets/map/unibus_nocturne.json';
 
+  /// Clé MapTiler de l'équipe (fonds de carte premium, très détaillés :
+  /// rues, POI, bâtiments). Surchargeable via `--dart-define=MAPTILER_KEY=...`.
+  static const String mapTilerKey = String.fromEnvironment(
+    'MAPTILER_KEY',
+    defaultValue: 'SVXYtA6VUhm3al05nxhi',
+  );
+
+  /// Par défaut « Nocturne » : MapTiler sombre et détaillé (rues + POI + bâtiments).
+  static const String mapNocturneUrl =
+      'https://api.maptiler.com/maps/streets-v2-dark/256/{z}/{x}/{y}.png?key=$mapTilerKey';
+
+  /// Variante « Clair » : MapTiler plan de ville détaillé.
+  static const String mapLightUrl =
+      'https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=$mapTilerKey';
+
   /// Satellite : imagerie aérienne.
   static const String mapSatelliteUrl =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';

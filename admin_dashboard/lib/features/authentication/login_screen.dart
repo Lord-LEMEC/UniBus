@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_colors.dart';
@@ -202,6 +203,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 18),
+                // Lien vers la création de compte.
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Pas encore de compte ? ',
+                        style:
+                            TextStyle(fontSize: 14, color: AppColors.muted)),
+                    GestureDetector(
+                      onTap: () => context.go('/inscription'),
+                      child: const Text(
+                        'Créer un compte',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.skyDeep,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

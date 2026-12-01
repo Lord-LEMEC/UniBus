@@ -43,6 +43,32 @@ class AuthNotifier extends StateNotifier<AppUser?> {
     return null; // succès
   }
 
+  /// Inscription simulée (démo). Crée un compte admin local et ouvre la
+  /// session. Sera remplacée par POST /auth/register au branchement backend.
+  String? signUp(String name, String email, String password, String confirm) {
+    if (name.trim().isEmpty) {
+      return 'Renseigne ton nom.';
+    }
+    if (email.trim().isEmpty || !email.contains('@')) {
+      return 'L\'adresse e-mail n\'est pas valide.';
+    }
+    if (password.length < 6) {
+      return 'Le mot de passe doit faire au moins 6 caractères.';
+    }
+    if (password != confirm) {
+      return 'Les deux mots de passe ne correspondent pas.';
+    }
+    state = AppUser(
+      id: 'adm_${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim(),
+      email: email.trim(),
+      role: UserRole.admin,
+      status: ActivityStatus.active,
+      createdAt: DateTime.now(),
+    );
+    return null; // succès
+  }
+
   void signOut() => state = null;
 }
 
