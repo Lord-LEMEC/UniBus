@@ -11,6 +11,8 @@ import { StopsModule } from './stops/stops.module';
 import { RoutesModule } from './routes/routes.module';
 import { TripsModule } from './trips/trips.module';
 import { TrackingModule } from './tracking/tracking.module';
+import { DriversModule } from './drivers/drivers.module';
+import { UsersModule } from './users/users.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -23,7 +25,8 @@ import { TrackingModule } from './tracking/tracking.module';
     FavoritesModule,
     TripsModule,
     TrackingModule,
-
+    DriversModule,
+    UsersModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

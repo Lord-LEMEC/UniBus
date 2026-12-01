@@ -8,6 +8,7 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -42,6 +43,14 @@ export class AuthController {
   @Post('logout')
   async logout(@Body() dto: RefreshDto) {
     await this.auth.logout(dto.refreshToken);
+  }
+
+    @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @HttpCode(204)
+  @Post('change-password')
+  async changePassword(@Body() dto: ChangePasswordDto, @CurrentUser() user: AuthUser) {
+    await this.auth.changePassword(user.id, dto);
   }
 
   @ApiBearerAuth()
