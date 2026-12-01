@@ -52,6 +52,17 @@ export class PositionStore implements OnModuleDestroy {
     this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
   }
 
+    async del(key: string): Promise<void> {
+    this.memory.delete(key);
+    if (this.redis) {
+      try {
+        await this.redis.del(key);
+      } catch {
+        // ignoré : la clé expirera d'elle-même
+      }
+    }
+  }
+  
   async onModuleDestroy() {
     this.redis?.disconnect();
   }

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Subject } from 'rxjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportLocationDto } from './dto/report-location.dto';
 import { PositionStore } from './position-store.service';
@@ -17,6 +18,16 @@ export interface LastPosition {
   receivedAt: string; // heure de réception (horloge du serveur)
 }
 
+export interface TripStatusEvent {
+  tripId: string;
+  busId: string;
+  routeId: string;
+  status: string;
+  startedAt: string | null;
+  endedAt: string | null;
+  at: string;
+}
+
 const LAST_POSITION_TTL_SECONDS = 60 * 60;
 
 @Injectable()
@@ -24,6 +35,10 @@ export class TrackingService {
   private readonly staleSeconds: number;
   private readonly sampleSeconds: number;
   private readonly maxAgeMs: number;
+
+  // Flux internes : la passerelle Socket.IO s'y abonne pour diffuser les événements
+  readonly location$ = new Subject<LastPosition>();
+  readonly tripStatus$ = new Subject<TripStatusEvent>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -68,21 +83,36 @@ export class TrackingService {
       receivedAt: new Date(now).toISOString(),
     };
 
-    // Une position plus ancienne que la dernière connue (file hors ligne retransmise) ne doit pas écraser la position actuelle
+    // Une position plus ancienne que la dernière connue (file hors ligne retransmise) ne doit ni écraser la position actuelle ni être diffusée
     const previous = await this.readLast(trip.busId);
     const isLatest = !previous || previous.tripId !== trip.id || recordedAt.getTime() > Date.parse(previous.recordedAt);
     if (isLatest) {
       await this.store.set(busKey(trip.busId), JSON.stringify(position), LAST_POSITION_TTL_SECONDS);
+      this.location$.next(position);
     }
 
     const stored = await this.saveToHistory(trip.id, dto, recordedAt);
     return { accepted: true, stored, isLatest };
   }
 
-  async getBusLocation(busId: string) {
+  publishTripStatus(event: TripStatusEvent) {
+    this.tripStatus$.next(event);
+  }
+
+  // Un trajet terminé ne doit plus apparaître sur la carte
+  async clearBus(busId: string) {
+    await this.store.del(busKey(busId));
+  }
+
+  async peek(busId: string) {
     const position = await this.readLast(busId);
+    return position ? this.withFreshness(position) : null;
+  }
+
+  async getBusLocation(busId: string) {
+    const position = await this.peek(busId);
     if (!position) throw new NotFoundException('Aucune position disponible pour ce bus');
-    return this.withFreshness(position);
+    return position;
   }
 
   // Positions de tous les bus en circulation : pour charger la carte (étudiant ou administration)
@@ -92,8 +122,14 @@ export class TrackingService {
       select: { busId: true },
     });
     const busIds = [...new Set(trips.map((t) => t.busId))];
-    const positions = await Promise.all(busIds.map((id) => this.readLast(id)));
-    return positions.filter((p): p is LastPosition => p !== null).map((p) => this.withFreshness(p));
+    const positions = await Promise.all(busIds.map((id) => this.peek(id)));
+    return positions.filter((p) => p !== null);
+  }
+
+  // Une ancienne position ne doit jamais être présentée comme une position en direct
+  withFreshness(position: LastPosition) {
+    const ageSeconds = Math.max(0, Math.round((Date.now() - Date.parse(position.receivedAt)) / 1000));
+    return { ...position, ageSeconds, isStale: ageSeconds > this.staleSeconds, staleAfterSeconds: this.staleSeconds };
   }
 
   // Historique échantillonné : au plus un point toutes les HISTORY_SAMPLE_SECONDS, sauf les points retransmis après une coupure réseau
@@ -125,12 +161,6 @@ export class TrackingService {
       await this.store.set(savedKey, String(t), 24 * 60 * 60);
     }
     return count > 0;
-  }
-
-  // Une ancienne position ne doit jamais être présentée comme une position en direct
-  private withFreshness(position: LastPosition) {
-    const ageSeconds = Math.max(0, Math.round((Date.now() - Date.parse(position.receivedAt)) / 1000));
-    return { ...position, ageSeconds, isStale: ageSeconds > this.staleSeconds };
   }
 
   private async readLast(busId: string): Promise<LastPosition | null> {
