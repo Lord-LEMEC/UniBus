@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import type { AuthUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { HistoryQuery } from './dto/history.query';
+import { TrackingService } from '../tracking/tracking.service';
 
 type TripStatusName = 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED';
 
@@ -17,7 +18,10 @@ const TRIP_SELECT = {
 
 @Injectable()
 export class TripsService {
-  constructor(private readonly prisma: PrismaService) {}
+    constructor(
+    private readonly prisma: PrismaService,
+    private readonly tracking: TrackingService,
+  ) {}
 
   // Trajets en cours (actifs ou en pause) : visibles par tout utilisateur connecté, sans données du chauffeur
   findActive() {
@@ -139,7 +143,20 @@ export class TripsService {
       data: { status: to, ...extra },
     });
     if (count === 0) throw new ConflictException("L'état du trajet a changé, réessayez");
-    await this.prisma.auditLog.create({ data: { userId, action, details: { tripId: id } } });
-    return this.prisma.trip.findUniqueOrThrow({ where: { id }, select: TRIP_SELECT });
+       await this.prisma.auditLog.create({ data: { userId, action, details: { tripId: id } } });
+    const trip = await this.prisma.trip.findUniqueOrThrow({ where: { id }, select: TRIP_SELECT });
+
+    // Un trajet terminé ne doit plus apparaître sur la carte
+    if (to === 'COMPLETED') await this.tracking.clearBus(trip.bus.id);
+    this.tracking.publishTripStatus({
+      tripId: trip.id,
+      busId: trip.bus.id,
+      routeId: trip.route.id,
+      status: trip.status,
+      startedAt: trip.startedAt?.toISOString() ?? null,
+      endedAt: trip.endedAt?.toISOString() ?? null,
+      at: new Date().toISOString(),
+    });
+    return trip;
   }
 }

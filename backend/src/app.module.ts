@@ -10,6 +10,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { StopsModule } from './stops/stops.module';
 import { RoutesModule } from './routes/routes.module';
 import { TripsModule } from './trips/trips.module';
+import { TrackingModule } from './tracking/tracking.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -21,6 +22,8 @@ import { TripsModule } from './trips/trips.module';
     RoutesModule,
     FavoritesModule,
     TripsModule,
+    TrackingModule,
+
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
