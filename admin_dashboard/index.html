@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UniBus Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="./mapbox-gl.css">
+<style>
+  :root{
+    --bg:#F3F6FB; --surface:#FFFFFF; --surface-2:#F7F9FC; --surface-3:#EEF2F8;
+    --border:#E4EAF2; --border-soft:#EDF1F7;
+    --ink:#0F1B2D; --strong:#0A1420; --muted:#5B6B82; --faint:#93A1B5;
+    --primary:#2563EB; --primary-deep:#1D4ED8; --primary-ink:#1E40AF;
+    --primary-soft:rgba(37,99,235,.09); --primary-line:rgba(37,99,235,.22);
+    --live:#16A34A; --live-soft:rgba(22,163,74,.12);
+    --stale:#D97706; --stale-soft:rgba(217,119,6,.14);
+    --off:#94A3B8; --off-soft:rgba(148,163,184,.16);
+    --bad:#DC2626; --bad-soft:rgba(220,38,38,.10);
+    --l1:#2563EB; --l2:#0D9488; --l3:#7C3AED; --l4:#D97706;
+    --shadow-sm:0 1px 2px rgba(15,27,45,.05);
+    --shadow:0 6px 20px -10px rgba(21,40,80,.22), 0 2px 6px -3px rgba(21,40,80,.10);
+    --shadow-lg:0 24px 56px -22px rgba(21,40,80,.30);
+    --r:13px; --r-lg:16px; --rail:256px; --rail-min:74px;
+    --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --bg:#0B1220; --surface:#111B2D; --surface-2:#0F1829; --surface-3:#172538;
+    --border:#1F2B40; --border-soft:#1A2436;
+    --ink:#E7EDF6; --strong:#F3F7FC; --muted:#93A2B8; --faint:#5E6E86;
+    --primary:#5B9BFF; --primary-deep:#3B82F6; --primary-ink:#9EC2FF;
+    --primary-soft:rgba(91,155,255,.14); --primary-line:rgba(91,155,255,.28);
+    --live:#4ADE80; --stale:#FBBF24; --off:#7E8CA3; --bad:#F87171;
+    --l1:#5B9BFF; --l2:#2DD4BF; --l3:#A78BFA; --l4:#FBBF24;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow:0 10px 28px -12px rgba(0,0,0,.6); --shadow-lg:0 28px 64px -24px rgba(0,0,0,.7);
+    color-scheme:dark;
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0B1220; --surface:#111B2D; --surface-2:#0F1829; --surface-3:#172538;
+    --border:#1F2B40; --border-soft:#1A2436;
+    --ink:#E7EDF6; --strong:#F3F7FC; --muted:#93A2B8; --faint:#5E6E86;
+    --primary:#5B9BFF; --primary-deep:#3B82F6; --primary-ink:#9EC2FF;
+    --primary-soft:rgba(91,155,255,.14); --primary-line:rgba(91,155,255,.28);
+    --live:#4ADE80; --stale:#FBBF24; --off:#7E8CA3; --bad:#F87171;
+    --l1:#5B9BFF; --l2:#2DD4BF; --l3:#A78BFA; --l4:#FBBF24;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow:0 10px 28px -12px rgba(0,0,0,.6); --shadow-lg:0 28px 64px -24px rgba(0,0,0,.7);
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+  button{font-family:inherit;cursor:pointer;color:inherit}
+  a{color:inherit;text-decoration:none}
+  .tnum{font-variant-numeric:tabular-nums}
+  [hidden]{display:none!important}
+  ::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:20px;border:2px solid transparent;background-clip:content-box}
+
+  .app{display:flex;min-height:100vh}
+  .rail{position:fixed;top:0;left:0;bottom:0;width:var(--rail);z-index:60;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:16px 12px;gap:4px;transition:width .26s cubic-bezier(.4,0,.2,1),transform .26s cubic-bezier(.4,0,.2,1)}
+  .brand{display:flex;align-items:center;gap:11px;padding:6px 8px 14px}
+  .brand .logo{width:38px;height:38px;border-radius:11px;flex:0 0 auto;display:grid;place-items:center;background:linear-gradient(140deg,var(--primary),var(--primary-deep));color:#fff;box-shadow:0 6px 16px -5px var(--primary-line)}
+  .brand .logo svg{width:21px;height:21px}
+  .brand .word b{font-size:16px;font-weight:800;color:var(--strong);letter-spacing:-.02em;display:block;line-height:1}
+  .brand .word span{font-size:10.5px;color:var(--faint);font-weight:600;letter-spacing:.06em}
+  .nav-label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);padding:12px 12px 6px;white-space:nowrap;overflow:hidden}
+  .nav-item{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;color:var(--muted);font-size:13.5px;font-weight:600;border:none;background:none;width:100%;text-align:left;position:relative;transition:.15s}
+  .nav-item svg{width:19px;height:19px;flex:0 0 auto}
+  .nav-item .txt{white-space:nowrap;overflow:hidden}
+  .nav-item .badge{margin-left:auto;font-size:10.5px;font-weight:700;background:var(--primary-soft);color:var(--primary-ink);padding:1px 7px;border-radius:20px}
+  .nav-item:hover{background:var(--surface-3);color:var(--ink)}
+  .nav-item.active{background:var(--primary-soft);color:var(--primary-ink)}
+  .nav-item.active::before{content:"";position:absolute;left:-12px;top:50%;transform:translateY(-50%);width:3px;height:19px;border-radius:0 3px 3px 0;background:var(--primary)}
+  .rail .spacer{flex:1}
+  .profile{display:flex;align-items:center;gap:10px;padding:8px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface-2)}
+  .avatar{width:34px;height:34px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center;font-weight:700;font-size:12.5px;color:#fff;background:linear-gradient(140deg,var(--primary),var(--primary-deep))}
+  .profile .meta b{font-size:12.5px;color:var(--strong);font-weight:700;display:block;line-height:1.3}
+  .profile .meta span{font-size:11px;color:var(--faint)}
+  .app.collapsed .rail{width:var(--rail-min)}
+  .app.collapsed .brand{justify-content:center}
+  .app.collapsed .word,.app.collapsed .nav-label,.app.collapsed .nav-item .txt,.app.collapsed .nav-item .badge,.app.collapsed .profile .meta{opacity:0;width:0;pointer-events:none}
+  .app.collapsed .nav-item{justify-content:center;padding:9px}
+  .app.collapsed .profile{justify-content:center}
+  .main{flex:1;min-width:0;margin-left:var(--rail);transition:margin-left .26s cubic-bezier(.4,0,.2,1)}
+  .app.collapsed .main{margin-left:var(--rail-min)}
+
+  .toolbar{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:saturate(150%) blur(12px);border-bottom:1px solid var(--border-soft);padding:11px 18px;display:flex;align-items:center;gap:13px}
+  .icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);display:grid;place-items:center;color:var(--muted);flex:0 0 auto;transition:.15s;box-shadow:var(--shadow-sm)}
+  .icon-btn:hover{color:var(--ink);border-color:var(--primary-line)}
+  .icon-btn svg{width:18px;height:18px}
+  .crumb{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--faint);font-weight:600;white-space:nowrap}
+  .crumb b{color:var(--ink)}.crumb svg{width:14px;height:14px}
+  .search{flex:1;max-width:380px;min-width:0;display:flex;align-items:center;gap:9px;padding:0 13px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--surface);box-shadow:var(--shadow-sm)}
+  .search:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .search svg{width:16px;height:16px;color:var(--faint);flex:0 0 auto}
+  .search input{border:none;background:none;outline:none;color:var(--ink);font-size:13px;width:100%;font-family:inherit}
+  .tb-right{margin-left:auto;display:flex;align-items:center;gap:9px}
+  .btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px;border-radius:10px;font-size:13px;font-weight:700;border:1px solid transparent;transition:.15s;white-space:nowrap}
+  .btn svg{width:16px;height:16px}
+  .btn-primary{background:linear-gradient(140deg,var(--primary),var(--primary-deep));color:#fff;box-shadow:0 7px 18px -8px var(--primary-line)}
+  .btn-primary:hover{filter:brightness(1.05);transform:translateY(-1px)}
+  .btn-ghost{background:var(--surface);border-color:var(--border);color:var(--ink);box-shadow:var(--shadow-sm)}
+  .btn-ghost:hover{border-color:var(--primary-line)}
+  .hamb{display:none}
+  .scrim{position:fixed;inset:0;background:rgba(10,20,32,.45);z-index:55;opacity:0;pointer-events:none;transition:.25s}
+
+  .content{padding:20px 18px 34px;max-width:1480px;margin:0 auto}
+  .view-head{margin-bottom:18px;display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+  .view-head h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.025em;color:var(--strong)}
+  .view-head p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
+  .stat{grid-column:span 3;padding:16px;display:flex;flex-direction:column;gap:11px;transition:.16s}
+  .stat:hover{transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--primary-line)}
+  .stat .top{display:flex;align-items:center;justify-content:space-between}
+  .stat .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center}
+  .stat .ic svg{width:19px;height:19px}
+  .stat .pill{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px}
+  .stat .lbl{font-size:12px;color:var(--muted);font-weight:600}
+  .stat .val{font-size:25px;font-weight:800;letter-spacing:-.03em;color:var(--strong);line-height:1}
+  .pill.live{color:var(--live);background:var(--live-soft)}.pill.stale{color:var(--stale);background:var(--stale-soft)}
+  .p-head{display:flex;align-items:center;gap:12px;padding:16px 18px 10px}
+  .p-head h3{margin:0;font-size:15px;font-weight:700;color:var(--strong)}
+  .p-head p{margin:3px 0 0;font-size:12px;color:var(--faint)}
+  .p-head .right{margin-left:auto;display:flex;gap:8px}
+  .tl{padding:4px 18px 16px;display:flex;flex-direction:column}
+  .tl-item{display:flex;gap:13px;position:relative;padding-bottom:16px}
+  .tl-item:not(:last-child)::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--border-soft)}
+  .tl-ic{width:32px;height:32px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center;z-index:1}.tl-ic svg{width:15px;height:15px}
+  .tl-body p{margin:0;font-size:12.5px;color:var(--ink);line-height:1.45}.tl-body p b{font-weight:700;color:var(--strong)}
+  .tl-body time{font-size:11px;color:var(--faint);font-weight:600}
+  .soon{padding:46px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .soon .ic{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;background:var(--primary-soft);color:var(--primary-ink)}.soon .ic svg{width:26px;height:26px}
+  .soon h3{margin:0;font-size:17px;font-weight:800;color:var(--strong)}.soon p{margin:0;font-size:13px;color:var(--muted);max-width:44ch}
+
+  /* ===== Carte Mapbox ===== */
+  .map-shell{position:relative;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow);height:74vh;min-height:500px;background:#0B1220}
+  .map-shell:fullscreen{height:100vh;border-radius:0}
+  #mapboxMap{position:absolute;inset:0}
+  .mapboxgl-ctrl-logo{margin:4px!important}
+  .m-ov{position:absolute;z-index:5}
+  .m-tl{top:13px;left:13px;display:flex;flex-direction:column;gap:9px;max-width:min(260px,46vw)}
+  .m-tr{top:13px;right:13px;display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+  .m-bl{left:13px;bottom:28px}
+  .m-glass{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+  .m-search{display:flex;align-items:center;gap:8px;padding:0 12px;height:38px}
+  .m-search svg{width:16px;height:16px;color:var(--faint);flex:0 0 auto}
+  .m-search input{border:none;background:none;outline:none;color:var(--ink);font-size:13px;width:100%;font-family:inherit}
+  .m-count{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--ink);border-radius:30px}
+  .m-count svg{width:16px;height:16px;color:var(--primary-ink);flex:0 0 auto}.m-count b{font-weight:800}
+  .m-layers{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(140deg,var(--primary),var(--primary-deep));color:#fff;display:grid;place-items:center;box-shadow:0 9px 22px -8px var(--primary-line);cursor:pointer;transition:.15s}
+  .m-layers:hover{filter:brightness(1.08)}.m-layers svg{width:19px;height:19px}
+  .m-round{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:none;color:var(--ink);cursor:pointer}.m-round:hover{background:var(--surface-3)}.m-round svg{width:17px;height:17px}
+  .m-menu{position:absolute;top:0;right:52px;min-width:192px;padding:6px;z-index:9}
+  .m-menu .mh{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:6px 8px 4px}
+  .m-menu .sep{height:1px;background:var(--border-soft);margin:6px 4px}
+  .m-opt{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;border:none;background:none;width:100%;text-align:left;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+  .m-opt svg{width:15px;height:15px;color:var(--muted);flex:0 0 auto}
+  .m-opt .ck{margin-left:auto;display:grid;opacity:0}.m-opt .ck svg{color:var(--primary-ink)}
+  .m-opt.on{background:var(--primary-soft);color:var(--primary-ink)}.m-opt.on svg{color:var(--primary-ink)}.m-opt.on .ck{opacity:1}
+  .m-opt.chip-off{opacity:.42}.m-opt.chip-off .ck{opacity:0}
+  .m-legend{padding:11px 13px;display:flex;flex-direction:column;gap:7px}
+  .m-legend .lh{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+  .m-legend .lr{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--ink);font-weight:600}
+  .m-legend .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+
+  /* marqueur bus */
+  .bus-marker{display:flex;flex-direction:column;align-items:center;cursor:pointer;will-change:transform}
+  .bus-marker .bm-no{font-size:10px;font-weight:800;color:#fff;padding:1px 6px;border-radius:5px;border:1.5px solid #fff;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .bus-marker .bm-circle{width:32px;height:32px;border-radius:50%;background:#fff;border:3px solid #16A34A;display:grid;place-items:center;margin-top:-2px;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+  .bus-marker .bm-circle svg{width:16px;height:16px}
+  .bus-marker.off{opacity:.9}
+  .mapboxgl-popup{max-width:260px!important}
+  .mapboxgl-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border-radius:14px!important}
+  .pp{padding:13px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-lg);width:224px}
+  .pp-top{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+  .pp-no{width:37px;height:37px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:0 0 auto}
+  .pp-top b{font-size:14px;color:var(--strong);display:block}.pp-top span{font-size:11px;color:var(--faint)}
+  .pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .pp-grid span{font-size:10px;color:var(--faint);font-weight:600;display:block}.pp-grid b{font-size:12.5px;color:var(--ink);font-weight:700}
+
+  .toasts{position:fixed;bottom:20px;right:20px;z-index:120;display:flex;flex-direction:column;gap:10px}
+  .toast{display:flex;align-items:center;gap:11px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 14px;box-shadow:var(--shadow-lg);min-width:240px}
+  .toast .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--live-soft);color:var(--live);flex:0 0 auto}.toast .ic svg{width:16px;height:16px}
+  .toast b{font-size:12.5px;font-weight:700;color:var(--strong);display:block}.toast span{font-size:11.5px;color:var(--muted)}
+
+  .reveal{animation:rise .45s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  @media (max-width:1040px){ .stat{grid-column:span 6} }
+  @media (max-width:900px){
+    .hamb{display:grid}.rail{transform:translateX(-100%);box-shadow:var(--shadow-lg)}
+    .app.nav-open .rail{transform:none}.app.nav-open .scrim{opacity:1;pointer-events:auto}
+    .main{margin-left:0!important}.collapse-btn{display:none}.crumb{display:none}
+    .grid>section{grid-column:span 12!important}
+    .content{padding:16px 14px 28px}
+    .map-shell{height:68vh;min-height:440px}
+    .view-head{flex-direction:column;align-items:stretch}
+    .view-head>div[style*="margin-left:auto"]{margin-left:0!important}
+  }
+  @media (max-width:560px){ .stat{grid-column:span 12}.search{max-width:none}.m-bl{display:none} }
+  @media (max-width:640px){ .m-count-lbl{display:none} .m-count{padding:9px 12px} .m-tl{max-width:150px} .m-search{height:36px} }
+
+  /* ===== Connexion / Inscription ===== */
+  .profile .logout-btn{margin-left:auto;width:30px;height:30px;border-radius:8px;border:none;background:none;color:var(--faint);display:grid;place-items:center;cursor:pointer;flex:0 0 auto;transition:.15s}
+  .profile .logout-btn:hover{background:var(--surface-3);color:var(--bad)}
+  .profile .logout-btn svg{width:16px;height:16px}
+  .app.collapsed .profile .logout-btn{display:none}
+  .auth{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px 18px;overflow:auto;
+    background:radial-gradient(1100px 560px at 15% -10%,var(--primary-soft),transparent 60%),radial-gradient(900px 500px at 100% 110%,var(--primary-soft),transparent 55%),var(--bg)}
+  .auth-wrap{width:100%;max-width:412px;display:flex;flex-direction:column}
+  .auth-brand{display:flex;align-items:center;justify-content:center;gap:11px}
+  .auth-brand .logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(140deg,var(--primary),var(--primary-deep));display:grid;place-items:center;color:#fff;box-shadow:0 10px 24px -8px var(--primary-line)}
+  .auth-brand .logo svg{width:26px;height:26px}
+  .auth-brand b{font-size:24px;font-weight:800;color:var(--strong);letter-spacing:-.02em}
+  .auth-sub{text-align:center;font-size:13.5px;color:var(--muted);margin:8px 0 22px}
+  .auth-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:24px;display:flex;flex-direction:column}
+  .auth-card h2{margin:0 0 18px;font-size:19px;font-weight:800;color:var(--strong);letter-spacing:-.01em}
+  .fld{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+  .fld label{font-size:12.5px;font-weight:600;color:var(--ink)}
+  .fld .inp{display:flex;align-items:center;gap:9px;height:44px;padding:0 13px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2);transition:.15s}
+  .fld .inp:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:var(--surface)}
+  .fld .inp svg{width:17px;height:17px;color:var(--faint);flex:0 0 auto}
+  .fld .inp input{border:none;background:none;outline:none;width:100%;font-size:14px;color:var(--ink);font-family:inherit}
+  .fld .inp button{border:none;background:none;color:var(--faint);cursor:pointer;display:grid;flex:0 0 auto}
+  .fld .inp button svg{width:17px;height:17px}
+  .auth-err{display:flex;align-items:center;gap:8px;background:var(--bad-soft);color:var(--bad);font-size:12.5px;font-weight:600;padding:10px 12px;border-radius:11px;margin-bottom:14px}
+  .auth-err svg{width:16px;height:16px;flex:0 0 auto}
+  .auth-submit{width:100%;justify-content:center;height:46px;font-size:14px;margin-top:4px}
+  .auth-note{display:flex;gap:9px;align-items:flex-start;background:var(--primary-soft);color:var(--primary-ink);font-size:12px;padding:11px 12px;border-radius:11px;margin-top:16px;line-height:1.5}
+  .auth-note svg{width:15px;height:15px;flex:0 0 auto;margin-top:1px}
+  .auth-switch{text-align:center;font-size:13.5px;color:var(--muted);margin-top:18px}
+  .auth-switch a{color:var(--primary-ink);font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<!-- ===== Connexion / Inscription ===== -->
+<div class="auth" id="authScreen">
+  <div class="auth-wrap">
+    <div class="auth-brand"><div class="logo"><svg data-l="bus-front"></svg></div><b>UniBus</b></div>
+    <div class="auth-sub">Portail Administrateur</div>
+
+    <div class="auth-card" id="loginCard">
+      <h2>Connexion</h2>
+      <div class="fld"><label for="loginEmail">Adresse e-mail</label><div class="inp"><svg data-l="mail"></svg><input id="loginEmail" type="email" autocomplete="email" placeholder="admin@unibus.ci" value="admin@unibus.ci"></div></div>
+      <div class="fld"><label for="loginPass">Mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" id="loginEye" aria-label="Afficher le mot de passe"><svg data-l="eye"></svg></button></div></div>
+      <div class="auth-err" id="loginErr" hidden><svg data-l="triangle-alert"></svg><span></span></div>
+      <button class="btn btn-primary auth-submit" id="loginBtn">Se connecter</button>
+      <div class="auth-note"><svg data-l="info"></svg><span>Démo : la connexion n'est pas reliée à un backend. Un e-mail valide et un mot de passe suffisent pour entrer.</span></div>
+      <div class="auth-switch">Pas encore de compte ? <a id="toRegister">Créer un compte</a></div>
+    </div>
+
+    <div class="auth-card" id="registerCard" hidden>
+      <h2>Créer un compte</h2>
+      <div class="fld"><label for="regName">Nom complet</label><div class="inp"><svg data-l="users"></svg><input id="regName" autocomplete="name" placeholder="Ex. : Awa Koné"></div></div>
+      <div class="fld"><label for="regEmail">Adresse e-mail</label><div class="inp"><svg data-l="mail"></svg><input id="regEmail" type="email" autocomplete="email" placeholder="admin@unibus.ci"></div></div>
+      <div class="fld"><label for="regPass">Mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="regPass" type="password" autocomplete="new-password" placeholder="Au moins 6 caractères"></div></div>
+      <div class="fld"><label for="regConfirm">Confirmer le mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="regConfirm" type="password" autocomplete="new-password" placeholder="••••••••"></div></div>
+      <div class="auth-err" id="regErr" hidden><svg data-l="triangle-alert"></svg><span></span></div>
+      <button class="btn btn-primary auth-submit" id="regBtn">Créer le compte</button>
+      <div class="auth-switch">Déjà un compte ? <a id="toLogin">Se connecter</a></div>
+    </div>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside class="rail">
+    <div class="brand"><div class="logo"><svg data-l="bus-front"></svg></div><div class="word"><b>UniBus</b><span>ADMINISTRATION</span></div></div>
+    <div class="nav-label">Pilotage</div>
+    <button class="nav-item active" data-view="dashboard"><svg data-l="layout-dashboard"></svg><span class="txt">Vue d'ensemble</span></button>
+    <button class="nav-item" data-view="supervision"><svg data-l="radar"></svg><span class="txt">Supervision</span></button>
+    <div class="nav-label">Gestion</div>
+    <button class="nav-item" data-view="bus"><svg data-l="bus"></svg><span class="txt">Bus</span><span class="badge">18</span></button>
+    <button class="nav-item" data-view="personnes"><svg data-l="users"></svg><span class="txt">Chauffeurs & étudiants</span></button>
+    <button class="nav-item" data-view="lignes"><svg data-l="route"></svg><span class="txt">Lignes & arrêts</span></button>
+    <button class="nav-item" data-view="trajets"><svg data-l="navigation"></svg><span class="txt">Trajets</span></button>
+    <button class="nav-item" data-view="incidents"><svg data-l="triangle-alert"></svg><span class="txt">Incidents</span><span class="badge">2</span></button>
+    <div class="spacer"></div>
+    <div class="profile"><div class="avatar" id="profileAvatar">AK</div><div class="meta"><b id="profileName">Awa Koné</b><span>Administratrice</span></div><button class="logout-btn" id="logoutBtn" aria-label="Se déconnecter"><svg data-l="log-out"></svg></button></div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <div class="main">
+    <header class="toolbar">
+      <button class="icon-btn hamb" id="hamb" aria-label="Menu"><svg data-l="menu"></svg></button>
+      <button class="icon-btn collapse-btn" id="collapse" aria-label="Réduire"><svg data-l="panel-left"></svg></button>
+      <nav class="crumb"><span>UniBus</span><svg data-l="chevron-right"></svg><b id="crumb">Vue d'ensemble</b></nav>
+      <label class="search" for="globalSearch"><svg data-l="search"></svg><input id="globalSearch" name="q" type="text" placeholder="Rechercher un bus, une ligne, un chauffeur…"></label>
+      <div class="tb-right">
+        <button class="icon-btn" id="themeBtn" aria-label="Thème"><svg data-l="moon" id="themeIcon"></svg></button>
+        <button class="icon-btn" aria-label="Notifications" data-toast="Notifications|2 incidents à traiter."><svg data-l="bell"></svg></button>
+      </div>
+    </header>
+
+    <!-- Vue d'ensemble -->
+    <main class="content view" id="view-dashboard">
+      <div class="view-head reveal"><div><h2>Vue d'ensemble</h2><p>Supervision du réseau UniBus en temps réel</p></div>
+        <div style="margin-left:auto"><button class="btn btn-primary" data-view="supervision"><svg data-l="radar"></svg><span>Ouvrir la supervision</span></button></div>
+      </div>
+      <div class="grid">
+        <article class="card stat reveal"><div class="top"><div class="ic" style="background:var(--primary-soft);color:var(--primary-ink)"><svg data-l="bus"></svg></div><span class="pill live">12 actifs</span></div><div class="lbl">Bus en circulation</div><div class="val tnum">12 <span style="font-size:15px;color:var(--faint)">/ 18</span></div></article>
+        <article class="card stat reveal"><div class="top"><div class="ic" style="background:var(--live-soft);color:var(--live)"><svg data-l="users"></svg></div></div><div class="lbl">Étudiants inscrits</div><div class="val tnum">2 480</div></article>
+        <article class="card stat reveal"><div class="top"><div class="ic" style="background:var(--stale-soft);color:var(--stale)"><svg data-l="id-card"></svg></div></div><div class="lbl">Chauffeurs</div><div class="val tnum">24</div></article>
+        <article class="card stat reveal"><div class="top"><div class="ic" style="background:var(--bad-soft);color:var(--bad)"><svg data-l="triangle-alert"></svg></div><span class="pill stale">À traiter</span></div><div class="lbl">Incidents ouverts</div><div class="val tnum">2</div></article>
+
+        <section class="card reveal" style="grid-column:span 8">
+          <div class="p-head"><div><h3>Réseau en direct</h3><p>Ouvre la supervision pour la carte Mapbox temps réel</p></div>
+            <div class="right"><button class="btn btn-primary" data-view="supervision"><svg data-l="map"></svg><span>Voir la carte</span></button></div></div>
+          <div style="padding:2px 18px 16px;display:flex;flex-direction:column;gap:2px" id="kpiList"></div>
+        </section>
+        <section class="card reveal" style="grid-column:span 4">
+          <div class="p-head"><div><h3>Activité récente</h3></div></div>
+          <div class="tl" id="timeline"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Supervision -->
+    <main class="content view" id="view-supervision" hidden>
+      <div class="view-head reveal"><div><h2>Supervision en direct</h2><p>Position temps réel des bus · carte Mapbox (§5.6)</p></div>
+        <div style="margin-left:auto;display:flex;gap:9px">
+          <button class="btn btn-ghost" id="recenterBtn"><svg data-l="locate-fixed"></svg><span>Recentrer</span></button>
+          <button class="btn btn-primary" id="fullBtn"><svg data-l="maximize"></svg><span>Plein écran</span></button>
+        </div>
+      </div>
+      <div class="map-shell" id="mapShell">
+        <div id="mapboxMap"></div>
+        <div class="m-ov m-tl"><div class="m-glass m-search"><svg data-l="search"></svg><input id="mapSearch" placeholder="Rechercher un bus…"></div></div>
+        <div class="m-ov m-tr">
+          <div class="m-glass m-count"><svg data-l="bus"></svg><b id="liveCount">12</b><span class="m-count-lbl">&nbsp;bus en circulation</span></div>
+          <div style="position:relative">
+            <button class="m-layers" id="layersBtn" aria-label="Fond de carte"><svg data-l="layers"></svg></button>
+            <div class="m-glass m-menu" id="mapMenu" hidden>
+              <div class="mh">Fond de carte</div>
+              <button class="m-opt on" data-s="dark-v11"><svg data-l="moon"></svg>Nocturne<span class="ck"><svg data-l="check"></svg></span></button>
+              <button class="m-opt" data-s="light-v11"><svg data-l="sun"></svg>Clair<span class="ck"><svg data-l="check"></svg></span></button>
+              <button class="m-opt" data-s="satellite-streets-v12"><svg data-l="globe"></svg>Satellite<span class="ck"><svg data-l="check"></svg></span></button>
+              <button class="m-opt" data-s="outdoors-v12"><svg data-l="mountain"></svg>Relief<span class="ck"><svg data-l="check"></svg></span></button>
+              <div class="sep"></div><div class="mh">Lignes</div><div id="mapFilters"></div>
+            </div>
+          </div>
+        </div>
+        <div class="m-ov m-bl m-glass m-legend">
+          <div class="lh">État de la position</div>
+          <div class="lr"><span class="dot" style="background:var(--live)"></span>En direct</div>
+          <div class="lr"><span class="dot" style="background:var(--stale)"></span>Non actualisée</div>
+          <div class="lr"><span class="dot" style="background:var(--off)"></span>Hors ligne</div>
+        </div>
+      </div>
+    </main>
+
+    <main class="content view" id="view-bus" hidden></main>
+    <main class="content view" id="view-personnes" hidden></main>
+    <main class="content view" id="view-lignes" hidden></main>
+    <main class="content view" id="view-trajets" hidden></main>
+    <main class="content view" id="view-incidents" hidden></main>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script src="./mapbox-gl.js"></script>
+<script>
+(function(){
+  "use strict";
+  var MAPBOX_TOKEN='pk.METTRE_ICI_VOTRE_TOKEN_MAPBOX_PUBLIC';
+  var ICONS={
+    'bus-front':'<path d="M4 11h16M6 16h.01M18 16h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>',
+    'bus':'<path d="M4 11h16M6 16h.01M18 16h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>',
+    'layout-dashboard':'<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+    'radar':'<circle cx="12" cy="12" r="2"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14M19.07 4.93a10 10 0 0 1 0 14.14M7.76 7.76a6 6 0 0 0 0 8.48M16.24 7.76a6 6 0 0 1 0 8.48"/>',
+    'users':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/>',
+    'route':'<circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/>',
+    'navigation':'<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+    'triangle-alert':'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    'menu':'<line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>',
+    'panel-left':'<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>',
+    'chevron-right':'<polyline points="9 18 15 12 9 6"/>',
+    'search':'<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    'moon':'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+    'sun':'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    'bell':'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    'check':'<polyline points="20 6 9 17 4 12"/>',
+    'map':'<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
+    'locate-fixed':'<line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
+    'maximize':'<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    'layers':'<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    'globe':'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+    'mountain':'<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+    'id-card':'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 9h3M15 13h3M6.5 16h11"/>',
+    'calendar':'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    'map-pin':'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    'user-check':'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
+    'minus':'<line x1="5" y1="12" x2="19" y2="12"/>',
+    'plus':'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+    'mail':'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/>',
+    'lock':'<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    'eye':'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+    'eye-off':'<path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a13.2 13.2 0 0 1-1.67 2.68M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.12 9.12 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+    'info':'<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+    'log-out':'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>'
+  };
+  function renderIcons(ctx){ (ctx||document).querySelectorAll('svg[data-l],svg[data-lucide]').forEach(function(el){
+    var n=el.getAttribute('data-l')||el.getAttribute('data-lucide');
+    el.setAttribute('viewBox','0 0 24 24'); el.setAttribute('fill','none'); el.setAttribute('stroke','currentColor');
+    el.setAttribute('stroke-width','2'); el.setAttribute('stroke-linecap','round'); el.setAttribute('stroke-linejoin','round');
+    el.innerHTML=ICONS[n]||''; el.removeAttribute('data-l'); el.removeAttribute('data-lucide');
+  }); }
+  renderIcons();
+  var cssv=function(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
+  var root=document.documentElement, app=document.getElementById('app');
+
+  /* Thème */
+  function sysDark(){ return window.matchMedia('(prefers-color-scheme:dark)').matches; }
+  function curDark(){ var t=root.getAttribute('data-theme'); return t?t==='dark':sysDark(); }
+  function themeIcon(){ var i=document.getElementById('themeIcon'); i.setAttribute('data-lucide',curDark()?'sun':'moon'); renderIcons(); }
+  try{ var s=localStorage.getItem('unibus-theme'); if(s) root.setAttribute('data-theme',s); }catch(e){}
+  themeIcon();
+  document.getElementById('themeBtn').addEventListener('click',function(){ var n=curDark()?'light':'dark'; root.setAttribute('data-theme',n); try{localStorage.setItem('unibus-theme',n);}catch(e){} themeIcon(); });
+
+  document.getElementById('collapse').addEventListener('click',function(){ app.classList.toggle('collapsed'); setTimeout(function(){ if(map) map.resize(); },300); });
+  document.getElementById('hamb').addEventListener('click',function(){ app.classList.toggle('nav-open'); });
+  document.getElementById('scrim').addEventListener('click',function(){ app.classList.remove('nav-open'); });
+
+  /* Toasts */
+  var toastBox=document.getElementById('toasts');
+  function toast(t,m){ var el=document.createElement('div'); el.className='toast reveal'; el.innerHTML='<div class="ic"><svg data-lucide="check"></svg></div><div><b></b><span></span></div>'; el.querySelector('b').textContent=t; el.querySelector('span').textContent=m||''; toastBox.appendChild(el); renderIcons(el); setTimeout(function(){ el.style.opacity='0'; setTimeout(function(){el.remove();},300); },3000); }
+  document.addEventListener('click',function(e){ var t=e.target.closest('[data-toast]'); if(!t)return; var p=t.getAttribute('data-toast').split('|'); toast(p[0],p[1]||''); });
+
+  /* Router */
+  var TITLES={dashboard:"Vue d'ensemble",supervision:'Supervision',bus:'Bus',personnes:'Chauffeurs & étudiants',lignes:'Lignes & arrêts',trajets:'Trajets',incidents:'Incidents'};
+  function setView(name){
+    var sec=document.getElementById('view-'+name); if(!sec){name='dashboard';sec=document.getElementById('view-dashboard');}
+    document.querySelectorAll('.view').forEach(function(v){ v.hidden=(v!==sec); });
+    document.querySelectorAll('.nav-item').forEach(function(x){ x.classList.toggle('active', x.getAttribute('data-view')===name); });
+    document.getElementById('crumb').textContent=TITLES[name]||'';
+    app.classList.remove('nav-open'); try{window.scrollTo(0,0);}catch(e){}
+    if(name==='supervision'){ initMap(); setTimeout(function(){ if(map) map.resize(); },60); }
+  }
+  document.addEventListener('click',function(e){ var t=e.target.closest('[data-view]'); if(!t)return; setView(t.getAttribute('data-view')); });
+
+  /* Données */
+  var LINES=[
+    {id:'L1',name:'Riviéra – Plateau',color:cssv('--l1'),nb:2,coords:[[-3.9650,5.3405],[-3.9850,5.3460],[-4.0050,5.3440],[-4.0180,5.3300],[-4.0280,5.3205]]},
+    {id:'L2',name:'Cocody – Technopole',color:cssv('--l2'),nb:2,coords:[[-3.9760,5.3905],[-3.9850,5.3700],[-3.9950,5.3520],[-4.0080,5.3380],[-4.0200,5.3285]]},
+    {id:'L3',name:'Centre – Adjamé',color:cssv('--l3'),nb:2,coords:[[-3.9560,5.3450],[-3.9760,5.3350],[-3.9960,5.3300],[-4.0110,5.3360],[-4.0230,5.3460]]},
+    {id:'L4',name:'Palmeraies – Riviéra',color:cssv('--l4'),nb:2,coords:[[-3.9500,5.3700],[-3.9700,5.3600],[-3.9900,5.3500],[-4.0080,5.3450],[-4.0250,5.3385]]}
+  ];
+  var DRV=['Koffi Aka','Awa Sanogo','Yao N\'Guessan','Fatou Bamba','Serge Brou','Nadia Kouamé','Ibrahim Cissé','Aïcha Touré'];
+  var KPIS=[['Bus (total)','18','bus'],['Bus actifs','12','radar'],['Lignes','4','route'],['Trajets actifs','9','navigation'],['Trajets du jour','42','calendar'],['Incidents ouverts','2','triangle-alert']];
+  var TLD=[
+    {ic:'bus',c:'--live',t:'<b>Bus 03</b> a démarré la ligne Riviéra – Plateau.',ago:'Il y a 2 min'},
+    {ic:'map-pin',c:'--primary-ink',t:'<b>Bus 11</b> est arrivé à l\'arrêt Technopole.',ago:'Il y a 14 min'},
+    {ic:'triangle-alert',c:'--stale',t:'Retard de 6 min signalé sur le <b>Bus 07</b>.',ago:'Il y a 24 min'},
+    {ic:'user-check',c:'--live',t:'Le chauffeur <b>Koffi Aka</b> a pris son service.',ago:'Il y a 1 h'}
+  ];
+  (function buildDash(){
+    var k=document.getElementById('kpiList'); k.innerHTML=KPIS.map(function(r){ return '<div style="display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--border-soft)"><div style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--surface-3);color:var(--muted)"><svg data-lucide="'+r[2]+'" style="width:15px;height:15px"></svg></div><span style="font-size:13px;color:var(--ink);font-weight:600">'+r[0]+'</span><b class="tnum" style="margin-left:auto;font-size:16px;color:var(--strong);font-weight:800">'+r[1]+'</b></div>'; }).join('');
+    var tl=document.getElementById('timeline'); tl.innerHTML=TLD.map(function(d){ return '<div class="tl-item"><div class="tl-ic" style="background:color-mix(in srgb,var('+d.c+') 15%,transparent);color:var('+d.c+')"><svg data-lucide="'+d.ic+'"></svg></div><div class="tl-body"><p>'+d.t+'</p><time>'+d.ago+'</time></div></div>'; }).join('');
+    var SOON=[['bus','Bus','Ajouter, modifier, désactiver un bus (§5.2).'],['users','Chauffeurs & étudiants','Comptes et affectations (§5.3).'],['route','Lignes & arrêts','Tracé sur carte, arrêts ordonnés (§5.4).'],['navigation','Trajets','Programmer et suivre les trajets (§5.5).'],['triangle-alert','Incidents','File Nouveau / En cours / Résolu (§5.6).']];
+    [['bus',0],['personnes',1],['lignes',2],['trajets',3],['incidents',4]].forEach(function(m){ var v=document.getElementById('view-'+m[0]); var s=SOON[m[1]]; v.innerHTML='<div class="view-head reveal"><div><h2>'+s[1]+'</h2><p>Prochaine étape</p></div></div><div class="card soon reveal"><div class="ic"><svg data-lucide="'+s[0]+'"></svg></div><h3>'+s[1]+'</h3><p>'+s[2]+'</p></div>'; });
+    renderIcons();
+  })();
+
+  /* ===== Mapbox ===== */
+  var map=null, mapReady=false, buses=[], curStyle='dark-v11', RM=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // longueurs cumulées (plan approx, petite zone)
+  function prep(L){ var c=[0],t=0,p=L.coords; for(var i=1;i<p.length;i++){ t+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]); c.push(t);} L._cum=c; L._len=t; }
+  function posAt(L,u){ u=((u%1)+1)%1; var d=u*L._len,c=L._cum,p=L.coords; for(var i=1;i<c.length;i++){ if(d<=c[i]){ var s=(c[i]-c[i-1])||1,f=(d-c[i-1])/s; return [p[i-1][0]+(p[i][0]-p[i-1][0])*f, p[i-1][1]+(p[i][1]-p[i-1][1])*f]; } } return p[p.length-1]; }
+  function nextStop(L,u){ return L.name.split(' – ')[1]||L.name; }
+  LINES.forEach(prep);
+
+  function markerEl(b){
+    var ring=b.state==='off'?cssv('--off'):b.state==='stale'?cssv('--stale'):cssv('--live');
+    var col=b.state==='off'?'#8A94A6':b.line.color;
+    var el=document.createElement('div'); el.className='bus-marker'+(b.state==='off'?' off':'');
+    el.innerHTML='<div class="bm-no" style="background:'+ring+'">'+b.no+'</div><div class="bm-circle" style="border-color:'+ring+'">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16M6 16h.01M18 16h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></div>';
+    el.addEventListener('click',function(ev){ ev.stopPropagation(); openPopup(b); });
+    return el;
+  }
+  function buildBuses(){
+    var NOS=['03','21','11','05','07','12','02','14'], ST=['live','live','stale','live','live','off','live','live'];
+    var plan=[['L1',0.25],['L1',0.68],['L2',0.4],['L2',0.78],['L3',0.5],['L3',0.18],['L4',0.45],['L4',0.82]];
+    plan.forEach(function(a,i){
+      var L=LINES.filter(function(x){return x.id===a[0];})[0];
+      var b={line:L,no:NOS[i],drv:DRV[i],state:ST[i],cap:45,occ:(ST[i]==='off'?0:20+Math.floor(Math.random()*24)),spd:(ST[i]==='off'?0:16+Math.floor(Math.random()*18)),u:a[1],sp:0.000018+Math.random()*0.000012};
+      var el=markerEl(b);
+      b.marker=new mapboxgl.Marker({element:el}).setLngLat(posAt(L,b.u)).addTo(map);
+      buses.push(b);
+    });
+    updateCount();
+  }
+  function updateCount(){ var n=buses.filter(function(b){ return b.state!=='off' && !b._hidden; }).length; var c=document.getElementById('liveCount'); if(c)c.textContent=n; }
+  function addRoutes(){
+    LINES.forEach(function(L){
+      if(map.getSource(L.id)) return;
+      map.addSource(L.id,{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:L.coords}}});
+      map.addLayer({id:L.id+'-halo',type:'line',source:L.id,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':L.color,'line-width':8,'line-opacity':0.25,'line-blur':2}});
+      map.addLayer({id:L.id,type:'line',source:L.id,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':L.color,'line-width':3.4}});
+    });
+  }
+  function openPopup(b){
+    var pct=Math.round(b.occ/b.cap*100), col=pct>=90?'var(--bad)':pct>=70?'var(--stale)':'var(--primary)';
+    var S={live:['En direct','var(--live)'],stale:['Non actualisée','var(--stale)'],off:['Hors ligne','var(--off)']}, s=S[b.state];
+    var html='<div class="pp"><div class="pp-top"><div class="pp-no" style="background:'+b.line.color+'">'+b.no+'</div><div><b>Bus '+b.no+'</b><span>'+b.line.name+'</span></div></div>'
+      +'<div class="pp-grid"><div><span>Chauffeur</span><b>'+b.drv+'</b></div><div><span>Vitesse</span><b>'+b.spd+' km/h</b></div><div><span>Prochain arrêt</span><b>'+nextStop(b.line,b.u)+'</b></div><div><span>Position</span><b style="color:'+s[1]+'">'+s[0]+'</b></div></div>'
+      +'<div style="margin-top:11px"><span style="font-size:10px;color:var(--faint);font-weight:600">Occupation · '+b.occ+'/'+b.cap+'</span><div style="height:6px;border-radius:20px;background:var(--surface-3);overflow:hidden;margin-top:5px"><i style="display:block;height:100%;border-radius:20px;width:'+pct+'%;background:'+col+'"></i></div></div></div>';
+    new mapboxgl.Popup({offset:26,closeButton:false}).setLngLat(posAt(b.line,b.u)).setHTML(html).addTo(map);
+  }
+  function animate(){
+    var last=performance.now();
+    function frame(now){ var dt=Math.min(80,now-last); last=now;
+      if(!RM) buses.forEach(function(b){ if(b.state==='off'||b._hidden)return; b.u=(b.u+b.sp*dt)%1; b.marker.setLngLat(posAt(b.line,b.u)); });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function buildFilters(){
+    var mf=document.getElementById('mapFilters');
+    LINES.forEach(function(L){ var ch=document.createElement('button'); ch.className='m-opt on'; ch.innerHTML='<span style="width:10px;height:10px;border-radius:3px;background:'+L.color+';flex:0 0 auto"></span>'+L.name+'<span class="ck"><svg data-lucide="check"></svg></span>';
+      ch.addEventListener('click',function(e){ e.stopPropagation(); var off=ch.classList.toggle('chip-off'); var vis=!off;
+        ['-halo',''].forEach(function(sfx){ if(map.getLayer(L.id+sfx)) map.setLayoutProperty(L.id+sfx,'visibility',vis?'visible':'none'); });
+        buses.forEach(function(b){ if(b.line.id===L.id){ b._hidden=!vis; b.marker.getElement().style.display=vis?'':'none'; } });
+        updateCount();
+      }); mf.appendChild(ch);
+    });
+  }
+  function allBounds(){ var b=new mapboxgl.LngLatBounds(); LINES.forEach(function(L){ L.coords.forEach(function(c){ b.extend(c); }); }); return b; }
+  function initMap(){
+    if(mapReady) return; mapReady=true;
+    mapboxgl.accessToken=MAPBOX_TOKEN;
+    map=new mapboxgl.Map({ container:'mapboxMap', style:'mapbox://styles/mapbox/dark-v11', center:[-3.992,5.352], zoom:11.4, attributionControl:true });
+    map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'bottom-right');
+    map.on('style.load',addRoutes);
+    buildBuses(); animate();                 // bus affichés tout de suite (sans attendre les tuiles)
+    map.once('load',function(){ try{ map.fitBounds(allBounds(),{padding:46,duration:0,maxZoom:13}); }catch(e){} });
+    // contrôles custom
+    var lb=document.getElementById('layersBtn'), menu=document.getElementById('mapMenu');
+    lb.addEventListener('click',function(e){ e.stopPropagation(); menu.hidden=!menu.hidden; });
+    menu.addEventListener('click',function(e){ e.stopPropagation(); var b=e.target.closest('.m-opt[data-s]'); if(!b)return;
+      menu.querySelectorAll('.m-opt[data-s]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); curStyle=b.getAttribute('data-s'); map.setStyle('mapbox://styles/mapbox/'+curStyle); });
+    document.addEventListener('click',function(){ if(menu&&!menu.hidden)menu.hidden=true; });
+    document.getElementById('recenterBtn').addEventListener('click',function(){ try{ map.fitBounds(allBounds(),{padding:46,maxZoom:13}); }catch(e){} });
+    document.getElementById('fullBtn').addEventListener('click',function(){ var s=document.getElementById('mapShell'); if(document.fullscreenElement){ document.exitFullscreen(); } else if(s.requestFullscreen){ s.requestFullscreen().then(function(){ setTimeout(function(){map.resize();},200); }).catch(function(){}); } });
+    document.addEventListener('fullscreenchange',function(){ setTimeout(function(){ if(map)map.resize(); },150); });
+    var ms=document.getElementById('mapSearch');
+    ms.addEventListener('keydown',function(e){ if(e.key!=='Enter')return; var q=ms.value.replace(/\D/g,''); var b=buses.filter(function(x){return x.no.indexOf(q)>-1;})[0]; if(b){ map.flyTo({center:posAt(b.line,b.u),zoom:14}); openPopup(b); } });
+    buildFilters(); renderIcons();
+  }
+
+  /* ===== AUTHENTIFICATION (démo, sans backend) ===== */
+  var AUTH_KEY='unibus-user';
+  function getUser(){ try{ var s=localStorage.getItem(AUTH_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+  function setUser(u){ try{ localStorage.setItem(AUTH_KEY, JSON.stringify(u)); }catch(e){} }
+  function uInitials(n){ return (n||'').trim().split(/\s+/).map(function(w){return w[0]||'';}).join('').slice(0,2).toUpperCase()||'UB'; }
+  function titleCase(s){ return (s||'').replace(/\b\w/g,function(c){return c.toUpperCase();}); }
+  function applyUser(u){ var a=document.getElementById('profileAvatar'), n=document.getElementById('profileName'); if(a)a.textContent=uInitials(u.name); if(n)n.textContent=u.name||'Administrateur'; }
+  function authErr(id,msg){ var e=document.getElementById(id); if(!e)return; if(msg){ e.hidden=false; e.querySelector('span').textContent=msg; } else { e.hidden=true; } }
+  function showApp(u){ applyUser(u); document.getElementById('authScreen').hidden=true; document.getElementById('app').hidden=false; }
+  function showAuthScreen(){ document.getElementById('app').hidden=true; document.getElementById('authScreen').hidden=false; document.getElementById('loginCard').hidden=false; document.getElementById('registerCard').hidden=true; authErr('loginErr',null); authErr('regErr',null); }
+  document.getElementById('toRegister').addEventListener('click',function(){ authErr('loginErr',null); document.getElementById('loginCard').hidden=true; document.getElementById('registerCard').hidden=false; });
+  document.getElementById('toLogin').addEventListener('click',function(){ authErr('regErr',null); document.getElementById('registerCard').hidden=true; document.getElementById('loginCard').hidden=false; });
+  document.getElementById('loginEye').addEventListener('click',function(){ var i=document.getElementById('loginPass'); i.type=(i.type==='password')?'text':'password'; });
+  function doLogin(){ var email=document.getElementById('loginEmail').value.trim(), pass=document.getElementById('loginPass').value;
+    if(!email || email.indexOf('@')<1){ authErr('loginErr',"L'adresse e-mail n'est pas valide."); return; }
+    if(!pass){ authErr('loginErr','Renseigne ton mot de passe.'); return; }
+    var u={ name:titleCase(email.split('@')[0].replace(/[._]/g,' ')), email:email }; setUser(u); showApp(u); }
+  function doRegister(){ var name=document.getElementById('regName').value.trim(), email=document.getElementById('regEmail').value.trim(), p=document.getElementById('regPass').value, c=document.getElementById('regConfirm').value;
+    if(!name){ authErr('regErr','Renseigne ton nom complet.'); return; }
+    if(!email || email.indexOf('@')<1){ authErr('regErr',"L'adresse e-mail n'est pas valide."); return; }
+    if(p.length<6){ authErr('regErr','Le mot de passe doit faire au moins 6 caractères.'); return; }
+    if(p!==c){ authErr('regErr','Les deux mots de passe ne correspondent pas.'); return; }
+    var u={ name:name, email:email }; setUser(u); showApp(u); }
+  document.getElementById('loginBtn').addEventListener('click',doLogin);
+  document.getElementById('loginPass').addEventListener('keydown',function(e){ if(e.key==='Enter')doLogin(); });
+  document.getElementById('regBtn').addEventListener('click',doRegister);
+  document.getElementById('regConfirm').addEventListener('keydown',function(e){ if(e.key==='Enter')doRegister(); });
+  document.getElementById('logoutBtn').addEventListener('click',function(){ try{localStorage.removeItem(AUTH_KEY);}catch(e){} showAuthScreen(); });
+  (function(){ var u=getUser(); if(u) showApp(u); else showAuthScreen(); })();
+})();
+</script>
+</body>
+</html>

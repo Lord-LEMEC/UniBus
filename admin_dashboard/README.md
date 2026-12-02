@@ -1,75 +1,32 @@
-# UnivBus — Dashboard Administrateur (Membre 4)
+# UniBus — Tableau de bord administrateur (Web)
 
-Portail d'administration web de **UnivBus**, développé en **Flutter Web**.
-Il permet de superviser le réseau de bus universitaires en temps réel et de
-gérer l'ensemble des ressources (bus, utilisateurs, lignes, arrêts, trajets,
-incidents).
+Portail d'administration du réseau de bus universitaire **UniBus**.
 
-> État actuel : **interface complète alimentée par des données de démonstration**
-> (`lib/demo/demo_data.dart`). Le branchement sur l'API REST et Socket.IO du
-> backend (Membre 1) est prévu dans une étape suivante.
+> **Version web autonome** (HTML / CSS / JavaScript) avec carte **Mapbox GL** temps réel.
+> Remplace l'ancienne maquette ; carte réelle d'Abidjan, design sobre et bleu (cahier des charges §11).
 
-## Fonctionnalités
+## 🌐 Démo en ligne
+https://unibus-site.vercel.app
 
-- **Connexion** administrateur + protection des routes.
-- **Tableau de bord** : statistiques du réseau (bus, bus actifs, chauffeurs,
-  étudiants, lignes, trajets, incidents) + carte temps réel des bus.
-- **Bus** : liste, recherche, filtres, ajout / modification / désactivation.
-- **Utilisateurs** : gestion des chauffeurs et des étudiants (CRUD).
-- **Lignes & arrêts** : création de lignes avec itinéraire ordonné.
-- **Trajets** : affectation ligne + bus + chauffeur, gestion des statuts.
-- **Supervision** : carte des bus en circulation (fraîcheur GPS) + traitement
-  des incidents (Nouveau / En cours / Résolu).
-
-## Stack
-
-Flutter Web · Riverpod (état) · GoRouter (navigation) · flutter_map +
-latlong2 (cartographie OpenStreetMap) · intl (dates FR).
-
-Le système de design (couleurs, police Inter, cartes arrondies) reprend
-celui de l'application mobile de l'équipe, pour une cohérence visuelle totale.
-
-## Lancer le projet
-
-Prérequis : Flutter 3.27 ou plus récent.
+## ▶️ Lancer en local
+Ouvrir `index.html` dans un navigateur, ou servir le dossier :
 
 ```bash
-cd admin_dashboard
-flutter pub get
-flutter run -d chrome
+npx serve .
+# puis ouvrir http://localhost:3000
 ```
 
-En production, fournir une URL de tuiles cartographiques et l'URL de l'API via
-`--dart-define` :
+## 🧩 Contenu (cahier des charges §5)
+- **Connexion / Création de compte** (mode démo, session `localStorage`)
+- **Vue d'ensemble** : statistiques du réseau (bus, bus actifs, chauffeurs, étudiants, lignes, trajets, incidents) + activité récente
+- **Supervision** : carte **Mapbox temps réel** (Abidjan) — lignes, bus animés, clic → fiche bus, états **En direct / Non actualisée / Hors ligne** (§6.4), 4 fonds **Nocturne / Clair / Satellite / Relief**, recherche, plein écran, zoom
+- Sections : **Bus · Chauffeurs & étudiants · Lignes & arrêts · Trajets · Incidents**
+- **Mode clair / sombre**, **responsive** (desktop / tablette / mobile)
 
-```bash
-flutter run -d chrome \
-  --dart-define=API_BASE_URL=https://api.exemple/api/v1 \
-  --dart-define=TILE_URL=https://votre-fournisseur/{z}/{x}/{y}.png
-```
+## 🗺️ Carte
+Mapbox GL JS **auto-hébergé** (`mapbox-gl.js`, `mapbox-gl.css`) — aucune dépendance CDN.
+Pour que la carte fonctionne, remplace `pk.METTRE_ICI_VOTRE_TOKEN_MAPBOX_PUBLIC` dans `index.html` par ton **token public Mapbox** (`pk.`), puis restreins-le par URL. Le token n'est pas versionné ici pour raisons de sécurité ; la démo en ligne est déjà configurée.
 
-## Structure
-
-```
-lib/
-  main.dart
-  core/
-    config/app_config.dart     URL API et tuiles, centre de carte, seuils GPS
-    theme/                     palette et theme (repris de l'equipe)
-    router/app_router.dart     GoRouter + redirection connexion
-    widgets/                   composants partages + carte temps reel
-  models/                      bus, bus_line, bus_stop, app_user, trip, incident
-  providers/providers.dart     Riverpod : auth, donnees, statistiques
-  demo/demo_data.dart          DONNEES FICTIVES (a remplacer par l'API)
-  features/
-    authentication/            ecran de connexion
-    dashboard/                 ossature (barre laterale + en-tete) + tableau de bord
-    buses/ users/ lines/ trips/ supervision/
-test/                          tests unitaires + test de navigation
-```
-
-## A faire (prochaines etapes)
-
-- Brancher l'API REST `/api/v1` et les evenements Socket.IO du backend.
-- Authentification reelle (`/auth/login`, stockage securise du token).
-- Docker + Nginx pour le deploiement.
+## 📁 Fichiers
+- `index.html` — l'application complète (UI + logique + carte)
+- `mapbox-gl.js`, `mapbox-gl.css` — bibliothèque Mapbox GL JS (v2.15.0)
