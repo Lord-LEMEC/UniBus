@@ -27,6 +27,11 @@ export interface TripStatusEvent {
   endedAt: string | null;
   at: string;
 }
+export interface IncidentEvent {
+  name: 'incident:created' | 'incident:updated';
+  payload: unknown;
+  reporterId: string | null;
+}
 
 const LAST_POSITION_TTL_SECONDS = 60 * 60;
 
@@ -39,6 +44,7 @@ export class TrackingService {
   // Flux internes : la passerelle Socket.IO s'y abonne pour diffuser les événements
   readonly location$ = new Subject<LastPosition>();
   readonly tripStatus$ = new Subject<TripStatusEvent>();
+  readonly incident$ = new Subject<IncidentEvent>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -97,6 +103,10 @@ export class TrackingService {
 
   publishTripStatus(event: TripStatusEvent) {
     this.tripStatus$.next(event);
+  }
+  
+    publishIncident(name: IncidentEvent['name'], payload: unknown, reporterId: string | null) {
+    this.incident$.next({ name, payload, reporterId });
   }
 
   // Un trajet terminé ne doit plus apparaître sur la carte

@@ -72,10 +72,11 @@ model User {
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
-  student       Student?
-  driver        Driver?
-  auditLogs     AuditLog[]
-  refreshTokens RefreshToken[]
+  student           Student?
+  driver            Driver?
+  auditLogs         AuditLog[]
+  refreshTokens     RefreshToken[]
+  reportedIncidents Incident[]
 
   @@map("users")
 }
@@ -241,6 +242,10 @@ model Incident {
   driver Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
   bus    Bus?    @relation(fields: [busId], references: [id], onDelete: SetNull)
 
+  reportedById String? @map("reported_by_id") @db.Uuid
+  reportedBy   User?   @relation(fields: [reportedById], references: [id], onDelete: SetNull)
+
+  @@index([reportedById])
   @@index([status])
   @@map("incidents")
 }
