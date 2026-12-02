@@ -14,6 +14,7 @@ import { TrackingModule } from './tracking/tracking.module';
 import { DriversModule } from './drivers/drivers.module';
 import { UsersModule } from './users/users.module';
 import { AssignmentsModule } from './assignments/assignments.module';
+import { AdminModule } from './admin/admin.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -29,6 +30,7 @@ import { AssignmentsModule } from './assignments/assignments.module';
     DriversModule,
     UsersModule,
     AssignmentsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
