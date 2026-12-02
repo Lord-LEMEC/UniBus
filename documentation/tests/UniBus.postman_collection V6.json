@@ -1602,8 +1602,209 @@
       ]
     },
     {
-      "name": "04 - Trajets et tracking (lancer npx prisma db seed avant)",
+      "name": "04 - Trajets et tracking",
       "item": [
+        {
+          "name": "PREPARATION - memoriser le bus de demo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/buses?search=DEMO&limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "buses"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "DEMO"
+                },
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const it = pm.response.json().items;",
+                  "pm.test(\"bus de demo trouve\", function () { pm.expect(it.length).to.be.at.least(1); });",
+                  "if (it.length) pm.collectionVariables.set(\"demoBusId\", it[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PREPARATION - memoriser le chauffeur de demo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/drivers?search=chauffeur.demo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "drivers"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "chauffeur.demo"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const it = pm.response.json().items;",
+                  "pm.test(\"chauffeur de demo trouve\", function () { pm.expect(it.length).to.be.at.least(1); pm.expect(it[0].user.email).to.eql(\"chauffeur.demo@unibus.test\"); });",
+                  "if (it.length) pm.collectionVariables.set(\"demoDriverId\", it[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PREPARATION - annuler le trajet de demo (200, ou 409 s'il est deja termine)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips/00000000-0000-4000-8000-000000000200/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips",
+                "00000000-0000-4000-8000-000000000200",
+                "cancel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"annule (200) ou deja termine (409)\", function () { pm.expect([200, 409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PREPARATION - programmer un trajet pour ce test -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{demoBusId}}\",\"driverId\":\"{{demoDriverId}}\",\"scheduledStart\":\"{{tNow}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"tNow\", new Date().toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"trajet programme, etat SCHEDULED\", function () { pm.expect(j.status).to.eql(\"SCHEDULED\"); });",
+                  "pm.collectionVariables.set(\"driveTripId\", j.id);"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Login chauffeur",
           "request": {
@@ -1686,7 +1887,7 @@
                 "exec": [
                   "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
                   "const it = pm.response.json();",
-                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === \"00000000-0000-4000-8000-000000000200\"; });",
+                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === pm.collectionVariables.get(\"driveTripId\"); });",
                   "pm.test(\"trajet de demo present, etat SCHEDULED (lancer npx prisma db seed si ce test echoue)\", function () { pm.expect(t).to.exist; pm.expect(t.status).to.eql(\"SCHEDULED\"); });"
                 ]
               }
@@ -1737,13 +1938,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/start",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/start",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "start"
               ]
             },
@@ -1776,13 +1977,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/start",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/start",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "start"
               ]
             },
@@ -1854,13 +2055,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/start",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/start",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "start"
               ]
             },
@@ -1895,13 +2096,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/start",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/start",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "start"
               ]
             },
@@ -1962,7 +2163,7 @@
                 "exec": [
                   "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
                   "const it = pm.response.json();",
-                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === \"00000000-0000-4000-8000-000000000200\"; });",
+                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === pm.collectionVariables.get(\"driveTripId\"); });",
                   "pm.test(\"trajet ACTIVE visible, avec bus et ligne\", function () { pm.expect(t).to.exist; pm.expect(t.status).to.eql(\"ACTIVE\"); pm.expect(t.bus.busNumber).to.be.a(\"string\"); pm.expect(t.route.name).to.be.a(\"string\"); });"
                 ]
               }
@@ -1975,13 +2176,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/pause",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/pause",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "pause"
               ]
             },
@@ -2015,13 +2216,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/pause",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/pause",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "pause"
               ]
             },
@@ -2080,7 +2281,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2106,13 +2307,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/resume",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/resume",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "resume"
               ]
             },
@@ -2174,7 +2375,7 @@
                 "exec": [
                   "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
                   "const it = pm.response.json();",
-                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === \"00000000-0000-4000-8000-000000000200\"; });",
+                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === pm.collectionVariables.get(\"driveTripId\"); });",
                   "pm.test(\"trajet ACTIVE\", function () { pm.expect(t).to.exist; });",
                   "if (t) pm.collectionVariables.set(\"liveBusId\", t.bus.id);"
                 ]
@@ -2214,7 +2415,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2266,7 +2467,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":999,\"longitude\":0,\"recordedAt\":\"{{$isoTimestamp}}\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":999,\"longitude\":0,\"recordedAt\":\"{{$isoTimestamp}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2318,7 +2519,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":5.3,\"longitude\":-4,\"recordedAt\":\"2030-01-01T00:00:00Z\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":5.3,\"longitude\":-4,\"recordedAt\":\"2030-01-01T00:00:00Z\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2422,7 +2623,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2476,7 +2677,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2586,13 +2787,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/history",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/history",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "history"
               ]
             },
@@ -2626,13 +2827,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/history",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/history",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "history"
               ]
             },
@@ -2665,13 +2866,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/history",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/history",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "history"
               ]
             },
@@ -2704,13 +2905,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/end",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/end",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "end"
               ]
             },
@@ -2785,13 +2986,13 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/trips/00000000-0000-4000-8000-000000000200/end",
+              "raw": "{{baseUrl}}/trips/{{driveTripId}}/end",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "trips",
-                "00000000-0000-4000-8000-000000000200",
+                "{{driveTripId}}",
                 "end"
               ]
             },
@@ -2850,7 +3051,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"tripId\":\"00000000-0000-4000-8000-000000000200\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
+              "raw": "{\"tripId\":\"{{driveTripId}}\",\"latitude\":5.3097,\"longitude\":-4.0127,\"speed\":35.5,\"heading\":180,\"accuracy\":8,\"recordedAt\":\"{{$isoTimestamp}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2904,7 +3105,7 @@
                 "exec": [
                   "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
                   "const it = pm.response.json();",
-                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === \"00000000-0000-4000-8000-000000000200\"; });",
+                  "const t = (Array.isArray(it) ? it : it.items).find(function (x) { return x.id === pm.collectionVariables.get(\"driveTripId\"); });",
                   "pm.test(\"trajet termine absent de la liste\", function () { pm.expect(t).to.be.undefined; });"
                 ]
               }
@@ -3937,6 +4138,1685 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Affectations et trajets programmes",
+      "item": [
+        {
+          "name": "SETUP - creer un 2e bus",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/buses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "buses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"registrationNumber\":\"AUTO2-{{stamp2}}\",\"busNumber\":\"B2-{{stamp2short}}\",\"capacity\":30}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = Date.now(); const h = 3600000;",
+                  "pm.collectionVariables.set(\"tNow\", new Date(now).toISOString());",
+                  "pm.collectionVariables.set(\"tMinus1h\", new Date(now - h).toISOString());",
+                  "pm.collectionVariables.set(\"t1h\", new Date(now + h).toISOString());",
+                  "pm.collectionVariables.set(\"t3h\", new Date(now + 3 * h).toISOString());",
+                  "pm.collectionVariables.set(\"t3h30\", new Date(now + 3.5 * h).toISOString());",
+                  "pm.collectionVariables.set(\"t5h\", new Date(now + 5 * h).toISOString());",
+                  "pm.collectionVariables.set(\"t6h\", new Date(now + 6 * h).toISOString());",
+                  "pm.collectionVariables.set(\"t30d\", new Date(now + 30 * 24 * h).toISOString());",
+                  "pm.collectionVariables.set(\"stamp2\", String(now));",
+                  "pm.collectionVariables.set(\"stamp2short\", String(now % 1000000));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"bus2Id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP - creer un 2e chauffeur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Chauffeur 2 AUTO\",\"email\":\"auto.drv2.{{stamp2}}@unibus.test\",\"password\":\"{{seedPassword}}\",\"role\":\"DRIVER\",\"licenseNumber\":\"AUTO2-{{stamp2}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"drv2Id\", pm.response.json().driver.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/assignments etudiant -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"driverId\":\"{{drv2Id}}\",\"busId\":\"{{bus2Id}}\",\"startDate\":\"{{tNow}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/assignments chauffeur de demo deja affecte -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"driverId\":\"{{demoDriverId}}\",\"busId\":\"{{bus2Id}}\",\"startDate\":\"{{tNow}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/assignments fin avant debut -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"driverId\":\"{{drv2Id}}\",\"busId\":\"{{bus2Id}}\",\"startDate\":\"{{tNow}}\",\"endDate\":\"{{tMinus1h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/assignments chauffeur 2 <-> bus 2 -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"driverId\":\"{{drv2Id}}\",\"busId\":\"{{bus2Id}}\",\"startDate\":\"{{tMinus1h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set(\"asg2Id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/assignments?current=true -> contient l'affectation",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments?driverId={{drv2Id}}&current=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments"
+              ],
+              "query": [
+                {
+                  "key": "driverId",
+                  "value": "{{drv2Id}}"
+                },
+                {
+                  "key": "current",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"affectation en cours presente\", function () { const a = pm.response.json().items.find(function (x) { return x.id === pm.collectionVariables.get(\"asg2Id\"); }); pm.expect(a).to.exist; pm.expect(a.bus.id).to.eql(pm.collectionVariables.get(\"bus2Id\")); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/assignments etudiant -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips etudiant -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{bus2Id}}\",\"driverId\":\"{{drv2Id}}\",\"scheduledStart\":\"{{t3h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips programmer (dans 3 h) -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{bus2Id}}\",\"driverId\":\"{{drv2Id}}\",\"scheduledStart\":\"{{t3h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", function () { pm.response.to.have.status(201); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"etat SCHEDULED, bus et ligne renvoyes\", function () { pm.expect(j.status).to.eql(\"SCHEDULED\"); pm.expect(j.bus.id).to.eql(pm.collectionVariables.get(\"bus2Id\")); pm.expect(j.route.name).to.be.a(\"string\"); });",
+                  "pm.collectionVariables.set(\"schedTripId\", j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/trips?driverId=... -> contient le trajet",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips?driverId={{drv2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ],
+              "query": [
+                {
+                  "key": "driverId",
+                  "value": "{{drv2Id}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"trajet present\", function () { pm.expect(pm.response.json().items.some(function (t) { return t.id === pm.collectionVariables.get(\"schedTripId\"); })).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips meme chauffeur et bus 30 min plus tard -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{bus2Id}}\",\"driverId\":\"{{drv2Id}}\",\"scheduledStart\":\"{{t3h30}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips chauffeur non affecte a ce bus -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{bus2Id}}\",\"driverId\":\"{{demoDriverId}}\",\"scheduledStart\":\"{{t6h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips bus inactif -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{testBusId}}\",\"driverId\":\"{{demoDriverId}}\",\"scheduledStart\":\"{{t6h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips ligne inconnue -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"00000000-0000-4000-8000-0000000000ff\",\"busId\":\"{{bus2Id}}\",\"driverId\":\"{{drv2Id}}\",\"scheduledStart\":\"{{t6h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips date invalide -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"routeId\":\"{{testDemoRouteId}}\",\"busId\":\"{{bus2Id}}\",\"driverId\":\"{{drv2Id}}\",\"scheduledStart\":\"pas-une-date\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/trips/:id decaler a +5 h -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips/{{schedTripId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips",
+                "{{schedTripId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scheduledStart\":\"{{t5h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"heure modifiee\", function () { pm.expect(Date.parse(pm.response.json().scheduledStart)).to.eql(Date.parse(pm.collectionVariables.get(\"t5h\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/assignments/:id fin avant un trajet programme -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments/{{asg2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments",
+                "{{asg2Id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"endDate\":\"{{t1h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/assignments/:id fin dans 30 jours -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments/{{asg2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments",
+                "{{asg2Id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"endDate\":\"{{t30d}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips/:id/cancel -> CANCELLED",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips/{{schedTripId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips",
+                "{{schedTripId}}",
+                "cancel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"etat CANCELLED\", function () { pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/trips/:id sur un trajet annule -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips/{{schedTripId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips",
+                "{{schedTripId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scheduledStart\":\"{{t6h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST /admin/trips/:id/cancel une 2e fois -> 409",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips/{{schedTripId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips",
+                "{{schedTripId}}",
+                "cancel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/trips/:id -> CANCELLED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/trips/{{schedTripId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "trips",
+                "{{schedTripId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"etat CANCELLED\", function () { pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH /admin/assignments/:id fin dans 1 h, plus aucun trajet concerne -> 200",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/assignments/{{asg2Id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "assignments",
+                "{{asg2Id}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"endDate\":\"{{t1h}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Statistiques et journal d'audit",
+      "item": [
+        {
+          "name": "GET /admin/stats etudiant -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "stats"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/stats admin -> structure et coherence",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "stats"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const s = pm.response.json();",
+                  "pm.test(\"sections presentes\", function () { [\"buses\", \"users\", \"routes\", \"trips\", \"incidents\"].forEach(function (k) { pm.expect(s).to.have.property(k); }); pm.expect(s.stops).to.be.a(\"number\"); });",
+                  "pm.test(\"total des bus = actifs + inactifs + maintenance\", function () { pm.expect(s.buses.total).to.eql(s.buses.active + s.buses.inactive + s.buses.maintenance); });",
+                  "pm.test(\"total des trajets = somme des etats\", function () { pm.expect(s.trips.total).to.eql(s.trips.scheduled + s.trips.active + s.trips.paused + s.trips.completed + s.trips.cancelled); });",
+                  "pm.test(\"trajets en cours = actifs + en pause\", function () { pm.expect(s.trips.inProgress).to.eql(s.trips.active + s.trips.paused); });",
+                  "pm.test(\"incidents ouverts = nouveaux + en cours\", function () { pm.expect(s.incidents.open).to.eql(s.incidents.new + s.incidents.inProgress); });",
+                  "pm.test(\"7 jours consecutifs pour le graphique\", function () { pm.expect(s.tripsPerDay.length).to.eql(7); pm.expect(s.tripsPerDay[0].day).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); });",
+                  "pm.test(\"au moins le chauffeur et l'etudiant de demo\", function () { pm.expect(s.users.drivers).to.be.at.least(1); pm.expect(s.users.students).to.be.at.least(1); });",
+                  "pm.collectionVariables.set(\"statsBusTotal\", s.buses.total);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /buses : meme total que les statistiques",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/buses?limit=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "buses"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"total identique a /admin/stats\", function () { pm.expect(pm.response.json().total).to.eql(Number(pm.collectionVariables.get(\"statsBusTotal\"))); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs etudiant -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs admin -> 200",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs?limit=5",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"liste paginee et triee du plus recent au plus ancien\", function () { pm.expect(j.items.length).to.be.at.least(1); pm.expect(j.total).to.be.a(\"number\"); for (let i = 1; i < j.items.length; i++) { pm.expect(Date.parse(j.items[i - 1].createdAt)).to.be.at.least(Date.parse(j.items[i].createdAt)); } });",
+                  "pm.test(\"action, auteur et date renseignes\", function () { const a = j.items[0]; pm.expect(a.action).to.be.a(\"string\"); pm.expect(a.createdAt).to.be.a(\"string\"); pm.expect(a.user.email).to.be.a(\"string\"); });",
+                  "pm.test(\"aucun secret dans le journal\", function () { pm.expect(pm.response.text()).to.not.include(\"passwordHash\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs?action=TRIP_ -> uniquement les actions de trajets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs?action=TRIP_&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "action",
+                  "value": "TRIP_"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"au moins une action et toutes commencent par TRIP_\", function () { pm.expect(j.items.length).to.be.at.least(1); pm.expect(j.items.every(function (a) { return a.action.indexOf(\"TRIP_\") === 0; })).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs?userId=...&action=USER_CREATED -> actions de l'admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs?userId={{adminUserId}}&action=USER_CREATED&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "userId",
+                  "value": "{{adminUserId}}"
+                },
+                {
+                  "key": "action",
+                  "value": "USER_CREATED"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"creations de comptes faites par cet admin\", function () { pm.expect(j.items.length).to.be.at.least(1); pm.expect(j.items.every(function (a) { return a.user.id === pm.collectionVariables.get(\"adminUserId\") && a.action === \"USER_CREATED\"; })).to.eql(true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs?from=2030 -> aucun resultat",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs?from=2030-01-01T00:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2030-01-01T00:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"aucune action dans le futur\", function () { pm.expect(pm.response.json().total).to.eql(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs/actions -> liste des types d'actions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs/actions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs",
+                "actions"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", function () { pm.response.to.have.status(200); });",
+                  "const a = pm.response.json();",
+                  "pm.test(\"types connus presents\", function () { pm.expect(a).to.include(\"USER_CREATED\"); pm.expect(a).to.include(\"TRIP_SCHEDULED\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /admin/audit-logs?limit=1000 -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/audit-logs?limit=1000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "audit-logs"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "1000"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", function () { pm.response.to.have.status(400); });"
                 ]
               }
             }
