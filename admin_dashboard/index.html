@@ -246,11 +246,11 @@
 
     <div class="auth-card" id="loginCard">
       <h2>Connexion</h2>
-      <div class="fld"><label for="loginEmail">Adresse e-mail</label><div class="inp"><svg data-l="mail"></svg><input id="loginEmail" type="email" autocomplete="email" placeholder="admin@unibus.ci" value="admin@unibus.ci"></div></div>
+      <div class="fld"><label for="loginEmail">Adresse e-mail</label><div class="inp"><svg data-l="mail"></svg><input id="loginEmail" type="email" autocomplete="email" placeholder="admin@unibus.ci"></div></div>
       <div class="fld"><label for="loginPass">Mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" id="loginEye" aria-label="Afficher le mot de passe"><svg data-l="eye"></svg></button></div></div>
       <div class="auth-err" id="loginErr" hidden><svg data-l="triangle-alert"></svg><span></span></div>
       <button class="btn btn-primary auth-submit" id="loginBtn">Se connecter</button>
-      <div class="auth-note"><svg data-l="info"></svg><span>Démo : la connexion n'est pas reliée à un backend. Un e-mail valide et un mot de passe suffisent pour entrer.</span></div>
+      <div class="auth-note"><svg data-l="info"></svg><span>Seuls les comptes déjà créés peuvent se connecter. Pas de compte ? Créez-en un d'abord.</span></div>
       <div class="auth-switch">Pas encore de compte ? <a id="toRegister">Créer un compte</a></div>
     </div>
 
@@ -561,33 +561,61 @@
   }
 
   /* ===== AUTHENTIFICATION (démo, sans backend) ===== */
-  var AUTH_KEY='unibus-user';
-  function getUser(){ try{ var s=localStorage.getItem(AUTH_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
-  function setUser(u){ try{ localStorage.setItem(AUTH_KEY, JSON.stringify(u)); }catch(e){} }
+  /* Comptes : enregistrés dans le navigateur (en attendant le backend NestJS).
+     Le mot de passe n'est jamais stocké en clair (empreinte SHA-256).
+     Session : sessionStorage → la page de connexion s'affiche à chaque nouvelle visite. */
+  var AUTH_KEY='unibus-user', ACCOUNTS_KEY='unibus-accounts';
+  function getUser(){ try{ var s=sessionStorage.getItem(AUTH_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+  function setUser(u){ try{ sessionStorage.setItem(AUTH_KEY, JSON.stringify(u)); }catch(e){} }
+  function clearUser(){ try{ sessionStorage.removeItem(AUTH_KEY); localStorage.removeItem(AUTH_KEY); }catch(e){} }
+  function getAccounts(){ try{ return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)||'{}')||{}; }catch(e){ return {}; } }
+  function saveAccounts(a){ try{ localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(a)); return true; }catch(e){ return false; } }
+  function normEmail(e){ return (e||'').trim().toLowerCase(); }
+  function hashPass(email,pass){
+    var txt='unibus|'+normEmail(email)+'|'+pass;
+    if(window.crypto && crypto.subtle && window.TextEncoder){
+      return crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt)).then(function(buf){ return Array.prototype.map.call(new Uint8Array(buf),function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); });
+    }
+    var h=5381; for(var i=0;i<txt.length;i++){ h=((h<<5)+h+txt.charCodeAt(i))|0; } return Promise.resolve('d'+(h>>>0).toString(16));
+  }
   function uInitials(n){ return (n||'').trim().split(/\s+/).map(function(w){return w[0]||'';}).join('').slice(0,2).toUpperCase()||'UB'; }
   function titleCase(s){ return (s||'').replace(/\b\w/g,function(c){return c.toUpperCase();}); }
   function applyUser(u){ var a=document.getElementById('profileAvatar'), n=document.getElementById('profileName'); if(a)a.textContent=uInitials(u.name); if(n)n.textContent=u.name||'Administrateur'; }
   function authErr(id,msg){ var e=document.getElementById(id); if(!e)return; if(msg){ e.hidden=false; e.querySelector('span').textContent=msg; } else { e.hidden=true; } }
-  function showApp(u){ applyUser(u); document.getElementById('authScreen').hidden=true; document.getElementById('app').hidden=false; }
+  function showApp(u){ applyUser(u); authErr('loginErr',null); authErr('regErr',null); document.getElementById('authScreen').hidden=true; document.getElementById('app').hidden=false; }
   function showAuthScreen(){ document.getElementById('app').hidden=true; document.getElementById('authScreen').hidden=false; document.getElementById('loginCard').hidden=false; document.getElementById('registerCard').hidden=true; authErr('loginErr',null); authErr('regErr',null); }
-  document.getElementById('toRegister').addEventListener('click',function(){ authErr('loginErr',null); document.getElementById('loginCard').hidden=true; document.getElementById('registerCard').hidden=false; });
+  document.getElementById('toRegister').addEventListener('click',function(){ authErr('loginErr',null); var le=document.getElementById('loginEmail').value.trim(), re=document.getElementById('regEmail'); if(le && !re.value) re.value=le; document.getElementById('loginCard').hidden=true; document.getElementById('registerCard').hidden=false; });
   document.getElementById('toLogin').addEventListener('click',function(){ authErr('regErr',null); document.getElementById('registerCard').hidden=true; document.getElementById('loginCard').hidden=false; });
   document.getElementById('loginEye').addEventListener('click',function(){ var i=document.getElementById('loginPass'); i.type=(i.type==='password')?'text':'password'; });
-  function doLogin(){ var email=document.getElementById('loginEmail').value.trim(), pass=document.getElementById('loginPass').value;
+  function doLogin(){ var email=normEmail(document.getElementById('loginEmail').value), pass=document.getElementById('loginPass').value;
     if(!email || email.indexOf('@')<1){ authErr('loginErr',"L'adresse e-mail n'est pas valide."); return; }
     if(!pass){ authErr('loginErr','Renseigne ton mot de passe.'); return; }
-    var u={ name:titleCase(email.split('@')[0].replace(/[._]/g,' ')), email:email }; setUser(u); showApp(u); }
-  function doRegister(){ var name=document.getElementById('regName').value.trim(), email=document.getElementById('regEmail').value.trim(), p=document.getElementById('regPass').value, c=document.getElementById('regConfirm').value;
+    var acc=getAccounts()[email];
+    if(!acc){ authErr('loginErr',"Aucun compte n'existe avec cet e-mail. Crée d'abord un compte."); return; }
+    hashPass(email,pass).then(function(h){
+      if(h!==acc.hash){ authErr('loginErr','Mot de passe incorrect.'); return; }
+      var u={ name:acc.name, email:email }; setUser(u); document.getElementById('loginPass').value=''; showApp(u);
+    });
+  }
+  function doRegister(){ var name=document.getElementById('regName').value.trim(), email=normEmail(document.getElementById('regEmail').value), p=document.getElementById('regPass').value, c=document.getElementById('regConfirm').value;
     if(!name){ authErr('regErr','Renseigne ton nom complet.'); return; }
     if(!email || email.indexOf('@')<1){ authErr('regErr',"L'adresse e-mail n'est pas valide."); return; }
     if(p.length<6){ authErr('regErr','Le mot de passe doit faire au moins 6 caractères.'); return; }
     if(p!==c){ authErr('regErr','Les deux mots de passe ne correspondent pas.'); return; }
-    var u={ name:name, email:email }; setUser(u); showApp(u); }
+    if(getAccounts()[email]){ authErr('regErr','Un compte existe déjà avec cet e-mail. Connecte-toi.'); return; }
+    hashPass(email,p).then(function(h){
+      var all=getAccounts(); all[email]={ name:name, hash:h, created:new Date().toISOString() };
+      if(!saveAccounts(all)){ authErr('regErr',"Impossible d'enregistrer le compte dans ce navigateur (navigation privée ?)."); return; }
+      ['regPass','regConfirm'].forEach(function(id){ document.getElementById(id).value=''; });
+      var u={ name:name, email:email }; setUser(u); showApp(u);
+    });
+  }
   document.getElementById('loginBtn').addEventListener('click',doLogin);
   document.getElementById('loginPass').addEventListener('keydown',function(e){ if(e.key==='Enter')doLogin(); });
   document.getElementById('regBtn').addEventListener('click',doRegister);
   document.getElementById('regConfirm').addEventListener('keydown',function(e){ if(e.key==='Enter')doRegister(); });
-  document.getElementById('logoutBtn').addEventListener('click',function(){ try{localStorage.removeItem(AUTH_KEY);}catch(e){} showAuthScreen(); });
+  document.getElementById('logoutBtn').addEventListener('click',function(){ clearUser(); showAuthScreen(); });
+  try{ localStorage.removeItem(AUTH_KEY); }catch(e){}   // ancienne session « démo » : on l'oublie
   (function(){ var u=getUser(); if(u) showApp(u); else showAuthScreen(); })();
 })();
 </script>
