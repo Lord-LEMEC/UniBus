@@ -177,6 +177,10 @@
   .pp-no{width:37px;height:37px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:0 0 auto}
   .pp-top b{font-size:14px;color:var(--strong);display:block}.pp-top span{font-size:11px;color:var(--faint)}
   .pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .pp-top{padding-right:24px}
+  .mapboxgl-popup-close-button{top:9px;right:9px;width:24px;height:24px;border-radius:7px;font-size:17px;line-height:1;color:var(--muted);background:var(--surface-3);border:none;cursor:pointer;z-index:2}
+  .mapboxgl-popup-close-button:hover{color:var(--strong);background:var(--border)}
+  .mapboxgl-popup-tip{display:none}
   .pp-grid span{font-size:10px;color:var(--faint);font-weight:600;display:block}.pp-grid b{font-size:12.5px;color:var(--ink);font-weight:700}
 
   .toasts{position:fixed;bottom:20px;right:20px;z-index:120;display:flex;flex-direction:column;gap:10px}
@@ -475,7 +479,7 @@
     var el=document.createElement('div'); el.className='bus-marker'+(b.state==='off'?' off':'');
     el.innerHTML='<div class="bm-no" style="background:'+ring+'">'+b.no+'</div><div class="bm-circle" style="border-color:'+ring+'">'
       +'<svg viewBox="0 0 24 24" fill="none" stroke="'+col+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16M6 16h.01M18 16h.01M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg></div>';
-    el.addEventListener('click',function(ev){ ev.stopPropagation(); openPopup(b); });
+    el.addEventListener('click',function(ev){ ev.stopPropagation(); togglePopup(b); });
     return el;
   }
   function buildBuses(){
@@ -483,7 +487,7 @@
     var plan=[['L1',0.25],['L1',0.68],['L2',0.4],['L2',0.78],['L3',0.5],['L3',0.18],['L4',0.45],['L4',0.82]];
     plan.forEach(function(a,i){
       var L=LINES.filter(function(x){return x.id===a[0];})[0];
-      var b={line:L,no:NOS[i],drv:DRV[i],state:ST[i],cap:45,occ:(ST[i]==='off'?0:20+Math.floor(Math.random()*24)),spd:(ST[i]==='off'?0:16+Math.floor(Math.random()*18)),u:a[1],sp:0.000018+Math.random()*0.000012};
+      var b={line:L,no:NOS[i],drv:DRV[i],state:ST[i],spd:(ST[i]==='off'?0:16+Math.floor(Math.random()*18)),u:a[1],sp:0.000018+Math.random()*0.000012};
       var el=markerEl(b);
       b.marker=new mapboxgl.Marker({element:el}).setLngLat(posAt(L,b.u)).addTo(map);
       buses.push(b);
@@ -499,18 +503,26 @@
       map.addLayer({id:L.id,type:'line',source:L.id,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':L.color,'line-width':3.4}});
     });
   }
-  function openPopup(b){
-    var pct=Math.round(b.occ/b.cap*100), col=pct>=90?'var(--bad)':pct>=70?'var(--stale)':'var(--primary)';
+  /* Fiches bus : une par bus (re-clic = ferme), 3 max à la fois, elles suivent le bus */
+  var MAX_POPUPS=3, openPopups=[];
+  function popupHtml(b){
     var S={live:['En direct','var(--live)'],stale:['Non actualisée','var(--stale)'],off:['Hors ligne','var(--off)']}, s=S[b.state];
-    var html='<div class="pp"><div class="pp-top"><div class="pp-no" style="background:'+b.line.color+'">'+b.no+'</div><div><b>Bus '+b.no+'</b><span>'+b.line.name+'</span></div></div>'
-      +'<div class="pp-grid"><div><span>Chauffeur</span><b>'+b.drv+'</b></div><div><span>Vitesse</span><b>'+b.spd+' km/h</b></div><div><span>Prochain arrêt</span><b>'+nextStop(b.line,b.u)+'</b></div><div><span>Position</span><b style="color:'+s[1]+'">'+s[0]+'</b></div></div>'
-      +'<div style="margin-top:11px"><span style="font-size:10px;color:var(--faint);font-weight:600">Occupation · '+b.occ+'/'+b.cap+'</span><div style="height:6px;border-radius:20px;background:var(--surface-3);overflow:hidden;margin-top:5px"><i style="display:block;height:100%;border-radius:20px;width:'+pct+'%;background:'+col+'"></i></div></div></div>';
-    new mapboxgl.Popup({offset:26,closeButton:false}).setLngLat(posAt(b.line,b.u)).setHTML(html).addTo(map);
+    return '<div class="pp"><div class="pp-top"><div class="pp-no" style="background:'+b.line.color+'">'+b.no+'</div><div><b>Bus '+b.no+'</b><span>'+b.line.name+'</span></div></div>'
+      +'<div class="pp-grid"><div><span>Chauffeur</span><b>'+b.drv+'</b></div><div><span>Vitesse</span><b>'+b.spd+' km/h</b></div><div><span>Prochain arrêt</span><b>'+nextStop(b.line,b.u)+'</b></div><div><span>Position</span><b style="color:'+s[1]+'">'+s[0]+'</b></div></div></div>';
   }
+  function closePopup(b){ if(b.popup) b.popup.remove(); }
+  function openPopup(b){
+    if(b.popup) return;
+    if(openPopups.length>=MAX_POPUPS){ toast('Maximum '+MAX_POPUPS+' fiches','Fermez-en une pour en afficher une autre.'); return; }
+    var p=new mapboxgl.Popup({offset:26,closeButton:true,closeOnClick:false,maxWidth:'260px'}).setLngLat(posAt(b.line,b.u)).setHTML(popupHtml(b)).addTo(map);
+    p.on('close',function(){ if(b.popup===p){ b.popup=null; openPopups.splice(openPopups.indexOf(b),1); } });
+    b.popup=p; openPopups.push(b);
+  }
+  function togglePopup(b){ if(b.popup) closePopup(b); else openPopup(b); }
   function animate(){
     var last=performance.now();
     function frame(now){ var dt=Math.min(80,now-last); last=now;
-      if(!RM) buses.forEach(function(b){ if(b.state==='off'||b._hidden)return; b.u=(b.u+b.sp*dt)%1; b.marker.setLngLat(posAt(b.line,b.u)); });
+      if(!RM) buses.forEach(function(b){ if(b.state==='off'||b._hidden)return; b.u=(b.u+b.sp*dt)%1; var ll=posAt(b.line,b.u); b.marker.setLngLat(ll); if(b.popup) b.popup.setLngLat(ll); });
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -520,7 +532,7 @@
     LINES.forEach(function(L){ var ch=document.createElement('button'); ch.className='m-opt on'; ch.innerHTML='<span style="width:10px;height:10px;border-radius:3px;background:'+L.color+';flex:0 0 auto"></span>'+L.name+'<span class="ck"><svg data-lucide="check"></svg></span>';
       ch.addEventListener('click',function(e){ e.stopPropagation(); var off=ch.classList.toggle('chip-off'); var vis=!off;
         ['-halo',''].forEach(function(sfx){ if(map.getLayer(L.id+sfx)) map.setLayoutProperty(L.id+sfx,'visibility',vis?'visible':'none'); });
-        buses.forEach(function(b){ if(b.line.id===L.id){ b._hidden=!vis; b.marker.getElement().style.display=vis?'':'none'; } });
+        buses.forEach(function(b){ if(b.line.id===L.id){ b._hidden=!vis; b.marker.getElement().style.display=vis?'':'none'; if(!vis) closePopup(b); } });
         updateCount();
       }); mf.appendChild(ch);
     });
