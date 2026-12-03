@@ -57,6 +57,12 @@ export class TrackingGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     this.subscriptions.push(
       this.tracking.location$.subscribe((p) => this.broadcast(p.busId, 'bus:location', this.tracking.withFreshness(p))),
       this.tracking.tripStatus$.subscribe((e) => this.broadcast(e.busId, 'trip:status', e)),
+      this.tracking.incident$.subscribe(({ name, payload, reporterId }) => {
+        // Les incidents vont à l'administration ; une mise à jour va aussi à la personne qui l'a signalé
+        let target = this.server.to('admins');
+        if (name === 'incident:updated' && reporterId) target = target.to(`user:${reporterId}`);
+        target.emit(name, payload);
+      }),
     );
     this.logger.log('Passerelle Socket.IO prête');
   }
@@ -65,6 +71,8 @@ export class TrackingGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     const user = client.data.user as { id: string; role: RoleName };
     // L'administration reçoit tous les bus
     if (user.role === 'ADMIN') void client.join('admins');
+        // Salle personnelle : pour recevoir les mises à jour de ses propres incidents
+    void client.join(`user:${user.id}`);
 
     // À l'expiration du jeton, on coupe : le client renouvelle son jeton puis se reconnecte
     const msLeft = Math.max((client.data.exp as number) * 1000 - Date.now(), 0);
