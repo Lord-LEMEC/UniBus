@@ -1,0 +1,35 @@
+.env.prod
+.env.*.local
+*.pem
+
+# Variables d'environnement et secrets
+.env
+.env.*
+!.env.example
+!.env.prod.example
+
+# Certificats et clés privées
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dépendances
+node_modules/
+**/node_modules/
+
+# Fichiers générés
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# Système et éditeur
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
