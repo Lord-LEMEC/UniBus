@@ -1,0 +1,111 @@
+/* =========================================================
+   UniBus Admin — sections branchées sur l'API (tableaux, onglets, formulaires)
+   Utilise les variables de couleur de index.html (thème clair / sombre).
+   ========================================================= */
+
+.loading-card,.empty-card{padding:30px 22px;text-align:center;color:var(--muted);font-size:13.5px}
+.empty-card b{display:block;color:var(--strong);font-size:15px;margin-bottom:4px}
+.err-card{padding:18px 20px;border-left:3px solid var(--bad);color:var(--ink);font-size:13.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.err-card .btn{margin-left:auto}
+
+/* ----- Barre d'outils d'une section ----- */
+.sec-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.sec-bar .grow{flex:1}
+.sec-search{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);min-width:220px;flex:1;max-width:340px}
+.sec-search svg{width:16px;height:16px;color:var(--faint);flex:0 0 auto}
+.sec-search input{border:none;background:none;outline:none;width:100%;font:inherit;font-size:13px;color:var(--ink)}
+.sel{height:38px;padding:0 32px 0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;
+  appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 16px,calc(100% - 11px) 16px;background-size:5px 5px;background-repeat:no-repeat}
+.btn{cursor:pointer;font-family:inherit}
+.btn svg{width:16px;height:16px}
+.btn-sm{height:30px;padding:0 10px;font-size:12px;border-radius:8px}
+.btn-danger{background:var(--surface);border-color:var(--border);color:var(--bad)}
+.btn-danger:hover{border-color:var(--bad);background:var(--bad-soft)}
+.btn[disabled]{opacity:.6;cursor:wait}
+
+/* ----- Onglets ----- */
+.tabs{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--surface-3);width:max-content;max-width:100%;overflow-x:auto;margin-bottom:14px}
+.tab{border:none;background:none;padding:8px 14px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--surface);color:var(--primary-ink);box-shadow:var(--shadow-sm)}
+.tab .n{font-size:11px;font-weight:700;margin-left:6px;color:var(--faint)}
+
+/* ----- Tableaux ----- */
+.tbl-wrap{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--faint);padding:12px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+.tbl td{padding:12px 14px;border-bottom:1px solid var(--border-soft);color:var(--ink);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tbody tr:hover td{background:var(--surface-2)}
+.tbl .strong{font-weight:700;color:var(--strong)}
+.tbl .muted{color:var(--muted);font-size:12px}
+.tbl .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.tbl td.acts-cell{text-align:right;white-space:nowrap}
+.tbl .sub td{background:var(--surface-2);padding:10px 14px 14px}
+.num-badge{display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 7px;border-radius:7px;color:#fff;font-weight:800;font-size:12px;background:var(--primary)}
+
+.pager{display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:12px 14px;border-top:1px solid var(--border-soft);font-size:12.5px;color:var(--muted)}
+
+/* ----- Étiquettes d'état ----- */
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:20px;white-space:nowrap}
+.tag::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.tag.ok{color:var(--live);background:var(--live-soft)}
+.tag.warn{color:var(--stale);background:var(--stale-soft)}
+.tag.bad{color:var(--bad);background:var(--bad-soft)}
+.tag.off{color:var(--muted);background:var(--off-soft)}
+.tag.info{color:var(--primary-ink);background:var(--primary-soft)}
+
+/* ----- Arrêts d'une ligne ----- */
+.stop-list{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+.stop-list .st{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:var(--surface);border:1px solid var(--border)}
+.stop-list .st i{font-style:normal;font-weight:800;font-size:11px;color:var(--primary-ink)}
+.stop-list .arr{color:var(--faint)}
+
+/* ----- Vue d'ensemble ----- */
+.kpi-row{display:flex;align-items:center;gap:11px;padding:9px 0;border-bottom:1px solid var(--border-soft)}
+.kpi-row:last-child{border-bottom:none}
+.kpi-row .ki{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--surface-3);color:var(--muted)}
+.kpi-row .ki svg{width:15px;height:15px}
+.kpi-row span{font-size:13px;color:var(--ink);font-weight:600}
+.kpi-row b{margin-left:auto;font-size:16px;color:var(--strong);font-weight:800}
+.kpi-row small{font-size:11.5px;color:var(--faint);font-weight:600;margin-left:8px}
+.bars{display:flex;align-items:flex-end;gap:10px;height:150px;padding:8px 18px 4px}
+.bars .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.bars .bar i{display:block;width:100%;max-width:38px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,var(--primary),var(--primary-deep));min-height:3px}
+.bars .bar b{font-size:12px;color:var(--strong)}
+.bars .bar span{font-size:11px;color:var(--faint);font-weight:600}
+.tl-body p{margin:0}
+
+.bell-dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--surface)}
+#bellBtn{position:relative}
+
+/* ----- Fenêtre (formulaires) ----- */
+.mdl-back{position:fixed;inset:0;z-index:200;background:rgba(10,18,32,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px}
+.mdl{width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-lg)}
+.mdl-h{display:flex;align-items:center;gap:10px;padding:18px 20px 6px}
+.mdl-h h3{margin:0;font-size:17px;font-weight:800;color:var(--strong)}
+.mdl-h button{margin-left:auto;border:none;background:var(--surface-3);color:var(--muted);width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:18px;line-height:1}
+.mdl-b{padding:10px 20px 4px}
+.mdl-b p.hint{margin:0 0 14px;font-size:12.5px;color:var(--muted);line-height:1.5}
+.mdl-f{display:flex;gap:10px;justify-content:flex-end;padding:12px 20px 18px}
+.frm{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.frm .full{grid-column:1/-1}
+.frm label{display:flex;flex-direction:column;gap:6px;margin-bottom:13px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.frm input,.frm select,.frm textarea{height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink);font:inherit;font-size:13.5px;outline:none;font-weight:500}
+.frm textarea{height:76px;padding:10px 12px;resize:vertical}
+.frm input:focus,.frm select:focus,.frm textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:var(--surface)}
+.frm [hidden]{display:none}
+.mdl .auth-err{margin:0 20px 4px}
+.pick-list{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:12px}
+.pick{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--border-soft);cursor:pointer;font-size:13px}
+.pick:last-child{border-bottom:none}
+.pick:hover{background:var(--surface-2)}
+.pick .ord{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:11.5px;font-weight:800;background:var(--surface-3);color:var(--faint);flex:0 0 auto}
+.pick.on .ord{background:var(--primary);color:#fff}
+.pick .muted{margin-left:auto;font-size:11.5px;color:var(--faint)}
+
+@media (max-width:640px){
+  .frm{grid-template-columns:1fr}
+  .sec-search{max-width:none;min-width:0}
+  .tbl th,.tbl td{padding:10px}
+}
