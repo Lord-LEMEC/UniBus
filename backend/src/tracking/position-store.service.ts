@@ -20,6 +20,14 @@ export class PositionStore implements OnModuleDestroy {
       enableOfflineQueue: false,
       retryStrategy: (times) => Math.min(times * 500, 5000),
     });
+    this.redis.on('connect', () => {
+  this.logger.log('Connexion au serveur Redis établie');
+     });
+
+this.redis.on('ready', () => {
+  this.logger.log('Redis est prêt et opérationnel');
+     });
+
     this.redis.on('error', (e) => this.warn(`Redis indisponible, repli sur la mémoire : ${e.message}`));
   }
 
