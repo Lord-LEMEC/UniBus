@@ -233,6 +233,9 @@
   .auth-submit{width:100%;justify-content:center;height:46px;font-size:14px;margin-top:4px}
   .auth-note{display:flex;gap:9px;align-items:flex-start;background:var(--primary-soft);color:var(--primary-ink);font-size:12px;padding:11px 12px;border-radius:11px;margin-top:16px;line-height:1.5}
   .auth-note svg{width:15px;height:15px;flex:0 0 auto;margin-top:1px}
+  .auth-txt{margin:0 0 12px;font-size:13.5px;line-height:1.55;color:var(--muted)}.auth-txt b{color:var(--ink)}
+  .auth-steps{margin:0 0 6px;padding-left:20px;font-size:13.5px;line-height:1.7;color:var(--ink)}
+  .auth-submit[disabled]{opacity:.7;cursor:wait;transform:none}
   .auth-switch{text-align:center;font-size:13.5px;color:var(--muted);margin-top:18px}
   .auth-switch a{color:var(--primary-ink);font-weight:700;cursor:pointer}
 </style>
@@ -250,18 +253,18 @@
       <div class="fld"><label for="loginPass">Mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" id="loginEye" aria-label="Afficher le mot de passe"><svg data-l="eye"></svg></button></div></div>
       <div class="auth-err" id="loginErr" hidden><svg data-l="triangle-alert"></svg><span></span></div>
       <button class="btn btn-primary auth-submit" id="loginBtn">Se connecter</button>
-      <div class="auth-note"><svg data-l="info"></svg><span>Seuls les comptes déjà créés peuvent se connecter. Pas de compte ? Créez-en un d'abord.</span></div>
-      <div class="auth-switch">Pas encore de compte ? <a id="toRegister">Créer un compte</a></div>
+      <div class="auth-note"><svg data-l="info"></svg><span>Connexion au serveur UniBus. Seuls les comptes <b>administrateur</b> existants peuvent entrer.</span></div>
+      <div class="auth-switch">Pas de compte administrateur ? <a id="toRegister">Comment en obtenir un</a></div>
     </div>
 
     <div class="auth-card" id="registerCard" hidden>
-      <h2>Créer un compte</h2>
-      <div class="fld"><label for="regName">Nom complet</label><div class="inp"><svg data-l="users"></svg><input id="regName" autocomplete="name" placeholder="Ex. : Awa Koné"></div></div>
-      <div class="fld"><label for="regEmail">Adresse e-mail</label><div class="inp"><svg data-l="mail"></svg><input id="regEmail" type="email" autocomplete="email" placeholder="admin@unibus.ci"></div></div>
-      <div class="fld"><label for="regPass">Mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="regPass" type="password" autocomplete="new-password" placeholder="Au moins 6 caractères"></div></div>
-      <div class="fld"><label for="regConfirm">Confirmer le mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="regConfirm" type="password" autocomplete="new-password" placeholder="••••••••"></div></div>
-      <div class="auth-err" id="regErr" hidden><svg data-l="triangle-alert"></svg><span></span></div>
-      <button class="btn btn-primary auth-submit" id="regBtn">Créer le compte</button>
+      <h2>Obtenir un compte administrateur</h2>
+      <p class="auth-txt">Pour des raisons de sécurité, le serveur UniBus <b>ne permet pas de créer soi-même un compte administrateur</b> : l'inscription publique crée uniquement des comptes étudiants (application mobile).</p>
+      <ol class="auth-steps">
+        <li>Demande à un <b>administrateur existant</b> de te créer un compte (rôle <b>ADMIN</b>).</li>
+        <li>Il te transmet ton e-mail et un mot de passe provisoire.</li>
+        <li>Connecte-toi ici, puis change ton mot de passe.</li>
+      </ol>
       <div class="auth-switch">Déjà un compte ? <a id="toLogin">Se connecter</a></div>
     </div>
   </div>
@@ -561,62 +564,81 @@
   }
 
   /* ===== AUTHENTIFICATION (démo, sans backend) ===== */
-  /* Comptes : enregistrés dans le navigateur (en attendant le backend NestJS).
-     Le mot de passe n'est jamais stocké en clair (empreinte SHA-256).
-     Session : sessionStorage → la page de connexion s'affiche à chaque nouvelle visite. */
-  var AUTH_KEY='unibus-user', ACCOUNTS_KEY='unibus-accounts';
-  function getUser(){ try{ var s=sessionStorage.getItem(AUTH_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
-  function setUser(u){ try{ sessionStorage.setItem(AUTH_KEY, JSON.stringify(u)); }catch(e){} }
-  function clearUser(){ try{ sessionStorage.removeItem(AUTH_KEY); localStorage.removeItem(AUTH_KEY); }catch(e){} }
-  function getAccounts(){ try{ return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)||'{}')||{}; }catch(e){ return {}; } }
-  function saveAccounts(a){ try{ localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(a)); return true; }catch(e){ return false; } }
-  function normEmail(e){ return (e||'').trim().toLowerCase(); }
-  function hashPass(email,pass){
-    var txt='unibus|'+normEmail(email)+'|'+pass;
-    if(window.crypto && crypto.subtle && window.TextEncoder){
-      return crypto.subtle.digest('SHA-256',new TextEncoder().encode(txt)).then(function(buf){ return Array.prototype.map.call(new Uint8Array(buf),function(x){ return ('0'+x.toString(16)).slice(-2); }).join(''); });
-    }
-    var h=5381; for(var i=0;i<txt.length;i++){ h=((h<<5)+h+txt.charCodeAt(i))|0; } return Promise.resolve('d'+(h>>>0).toString(16));
+  /* ===== Connexion via l'API UniBus (NestJS) =====
+     POST /auth/login → { accessToken, refreshToken, user:{ id, name, email, role } }
+     Seul le rôle ADMIN peut entrer dans ce portail.
+     Session gardée dans sessionStorage (onglet) → la connexion est redemandée à chaque nouvelle visite. */
+  var API_BASE='https://unibus-backend-dhhh.onrender.com/api/v1';
+  var AUTH_KEY='unibus-session';
+  function getSession(){ try{ var s=sessionStorage.getItem(AUTH_KEY); return s?JSON.parse(s):null; }catch(e){ return null; } }
+  function setSession(x){ try{ sessionStorage.setItem(AUTH_KEY, JSON.stringify(x)); }catch(e){} }
+  function clearSession(){ try{ sessionStorage.removeItem(AUTH_KEY); }catch(e){} }
+  try{ localStorage.removeItem('unibus-user'); localStorage.removeItem('unibus-accounts'); }catch(e){}  // anciennes données de démo
+  function apiCall(path,opts){ try{ return apiCallRaw(path,opts); }catch(e){ return Promise.resolve({ ok:false, status:0, data:null, error:e }); } }
+  function apiCallRaw(path,opts){
+    opts=opts||{}; var h={'Content-Type':'application/json'}; if(opts.token) h.Authorization='Bearer '+opts.token;
+    var ctrl=window.AbortController?new AbortController():null, t=ctrl?setTimeout(function(){ ctrl.abort(); },opts.timeout||70000):0;
+    return fetch(API_BASE+path,{ method:opts.method||'GET', headers:h, body:opts.body?JSON.stringify(opts.body):undefined, signal:ctrl?ctrl.signal:undefined })
+      .then(function(res){ clearTimeout(t); return res.text().then(function(txt){ var data=null; try{ data=txt?JSON.parse(txt):null; }catch(e){} return { ok:res.ok, status:res.status, data:data }; }); },
+            function(err){ clearTimeout(t); return { ok:false, status:0, data:null, error:err }; });
+  }
+  /* Appel authentifié pour la suite (bus, lignes, stats…) : renouvelle le jeton si besoin */
+  function api(path,opts){
+    opts=opts||{}; var s=getSession(); if(!s) return Promise.resolve({ok:false,status:401});
+    opts.token=s.accessToken;
+    return apiCall(path,opts).then(function(r){
+      if(r.status!==401) return r;
+      return apiCall('/auth/refresh',{method:'POST',body:{refreshToken:s.refreshToken}}).then(function(rr){
+        if(!rr.ok||!rr.data){ clearSession(); showAuthScreen('Ta session a expiré. Reconnecte-toi.'); return r; }
+        s.accessToken=rr.data.accessToken; s.refreshToken=rr.data.refreshToken; setSession(s); opts.token=s.accessToken; return apiCall(path,opts);
+      });
+    });
+  }
+  window.UniBusAPI={ call:api, base:API_BASE };
+  function loginErrorMsg(r){
+    if(r.status===0) return "Impossible de joindre le serveur UniBus. Vérifie ta connexion et réessaie (le serveur peut mettre jusqu'à 1 minute à se réveiller).";
+    if(r.status===401) return "E-mail ou mot de passe incorrect, ou aucun compte n'existe avec cet e-mail.";
+    if(r.status===400) return "Vérifie l'adresse e-mail et le mot de passe saisis.";
+    if(r.status===429) return 'Trop de tentatives. Patiente une minute avant de réessayer.';
+    return 'Le serveur a rencontré une erreur ('+r.status+'). Réessaie dans un instant.';
   }
   function uInitials(n){ return (n||'').trim().split(/\s+/).map(function(w){return w[0]||'';}).join('').slice(0,2).toUpperCase()||'UB'; }
   function titleCase(s){ return (s||'').replace(/\b\w/g,function(c){return c.toUpperCase();}); }
   function applyUser(u){ var a=document.getElementById('profileAvatar'), n=document.getElementById('profileName'); if(a)a.textContent=uInitials(u.name); if(n)n.textContent=u.name||'Administrateur'; }
   function authErr(id,msg){ var e=document.getElementById(id); if(!e)return; if(msg){ e.hidden=false; e.querySelector('span').textContent=msg; } else { e.hidden=true; } }
-  function showApp(u){ applyUser(u); authErr('loginErr',null); authErr('regErr',null); document.getElementById('authScreen').hidden=true; document.getElementById('app').hidden=false; }
-  function showAuthScreen(){ document.getElementById('app').hidden=true; document.getElementById('authScreen').hidden=false; document.getElementById('loginCard').hidden=false; document.getElementById('registerCard').hidden=true; authErr('loginErr',null); authErr('regErr',null); }
-  document.getElementById('toRegister').addEventListener('click',function(){ authErr('loginErr',null); var le=document.getElementById('loginEmail').value.trim(), re=document.getElementById('regEmail'); if(le && !re.value) re.value=le; document.getElementById('loginCard').hidden=true; document.getElementById('registerCard').hidden=false; });
-  document.getElementById('toLogin').addEventListener('click',function(){ authErr('regErr',null); document.getElementById('registerCard').hidden=true; document.getElementById('loginCard').hidden=false; });
+  function showApp(u){ applyUser(u||{}); authErr('loginErr',null); document.getElementById('authScreen').hidden=true; document.getElementById('app').hidden=false; }
+  function showAuthScreen(msg){ document.getElementById('app').hidden=true; document.getElementById('authScreen').hidden=false; document.getElementById('loginCard').hidden=false; document.getElementById('registerCard').hidden=true; authErr('loginErr',msg||null); }
+  document.getElementById('toRegister').addEventListener('click',function(){ authErr('loginErr',null); document.getElementById('loginCard').hidden=true; document.getElementById('registerCard').hidden=false; });
+  document.getElementById('toLogin').addEventListener('click',function(){ document.getElementById('registerCard').hidden=true; document.getElementById('loginCard').hidden=false; });
   document.getElementById('loginEye').addEventListener('click',function(){ var i=document.getElementById('loginPass'); i.type=(i.type==='password')?'text':'password'; });
-  function doLogin(){ var email=normEmail(document.getElementById('loginEmail').value), pass=document.getElementById('loginPass').value;
+  var loggingIn=false;
+  function doLogin(){ if(loggingIn) return;
+    var email=document.getElementById('loginEmail').value.trim().toLowerCase(), pass=document.getElementById('loginPass').value;
     if(!email || email.indexOf('@')<1){ authErr('loginErr',"L'adresse e-mail n'est pas valide."); return; }
     if(!pass){ authErr('loginErr','Renseigne ton mot de passe.'); return; }
-    var acc=getAccounts()[email];
-    if(!acc){ authErr('loginErr',"Aucun compte n'existe avec cet e-mail. Crée d'abord un compte."); return; }
-    hashPass(email,pass).then(function(h){
-      if(h!==acc.hash){ authErr('loginErr','Mot de passe incorrect.'); return; }
-      var u={ name:acc.name, email:email }; setUser(u); document.getElementById('loginPass').value=''; showApp(u);
-    });
-  }
-  function doRegister(){ var name=document.getElementById('regName').value.trim(), email=normEmail(document.getElementById('regEmail').value), p=document.getElementById('regPass').value, c=document.getElementById('regConfirm').value;
-    if(!name){ authErr('regErr','Renseigne ton nom complet.'); return; }
-    if(!email || email.indexOf('@')<1){ authErr('regErr',"L'adresse e-mail n'est pas valide."); return; }
-    if(p.length<6){ authErr('regErr','Le mot de passe doit faire au moins 6 caractères.'); return; }
-    if(p!==c){ authErr('regErr','Les deux mots de passe ne correspondent pas.'); return; }
-    if(getAccounts()[email]){ authErr('regErr','Un compte existe déjà avec cet e-mail. Connecte-toi.'); return; }
-    hashPass(email,p).then(function(h){
-      var all=getAccounts(); all[email]={ name:name, hash:h, created:new Date().toISOString() };
-      if(!saveAccounts(all)){ authErr('regErr',"Impossible d'enregistrer le compte dans ce navigateur (navigation privée ?)."); return; }
-      ['regPass','regConfirm'].forEach(function(id){ document.getElementById(id).value=''; });
-      var u={ name:name, email:email }; setUser(u); showApp(u);
+    var btn=document.getElementById('loginBtn'); loggingIn=true; btn.disabled=true; btn.textContent='Connexion…'; authErr('loginErr',null);
+    var slow=setTimeout(function(){ btn.textContent='Réveil du serveur…'; },5000);
+    apiCall('/auth/login',{method:'POST',body:{email:email,password:pass}}).then(function(r){
+      clearTimeout(slow); loggingIn=false; btn.disabled=false; btn.textContent='Se connecter';
+      if(!r.ok || !r.data || !r.data.accessToken){ authErr('loginErr',loginErrorMsg(r)); return; }
+      var u=r.data.user||{};
+      if(u.role!=='ADMIN'){
+        apiCall('/auth/logout',{method:'POST',body:{refreshToken:r.data.refreshToken}});
+        authErr('loginErr','Ce compte existe mais n\'est pas administrateur ('+(u.role==='DRIVER'?'chauffeur':u.role==='STUDENT'?'étudiant':(u.role||'rôle inconnu'))+'). Accès au portail refusé.');
+        return;
+      }
+      setSession({ accessToken:r.data.accessToken, refreshToken:r.data.refreshToken, user:{ id:u.id, name:u.name, email:u.email, role:u.role } });
+      document.getElementById('loginPass').value=''; showApp(u);
     });
   }
   document.getElementById('loginBtn').addEventListener('click',doLogin);
   document.getElementById('loginPass').addEventListener('keydown',function(e){ if(e.key==='Enter')doLogin(); });
-  document.getElementById('regBtn').addEventListener('click',doRegister);
-  document.getElementById('regConfirm').addEventListener('keydown',function(e){ if(e.key==='Enter')doRegister(); });
-  document.getElementById('logoutBtn').addEventListener('click',function(){ clearUser(); showAuthScreen(); });
-  try{ localStorage.removeItem(AUTH_KEY); }catch(e){}   // ancienne session « démo » : on l'oublie
-  (function(){ var u=getUser(); if(u) showApp(u); else showAuthScreen(); })();
+  document.getElementById('loginEmail').addEventListener('keydown',function(e){ if(e.key==='Enter')document.getElementById('loginPass').focus(); });
+  document.getElementById('logoutBtn').addEventListener('click',function(){ var s=getSession(); clearSession(); showAuthScreen(); if(s) apiCall('/auth/logout',{method:'POST',body:{refreshToken:s.refreshToken}}); });
+  (function(){ var s=getSession(); if(!s){ showAuthScreen(); return; }
+    showApp(s.user);                                   // session de cet onglet : on vérifie qu'elle est toujours valide
+    api('/auth/me').then(function(r){ if(r.ok && r.data && r.data.role==='ADMIN'){ s=getSession(); if(s){ s.user=r.data; setSession(s); applyUser(r.data); } } else if(r.status===401||r.status===403||(r.ok&&r.data&&r.data.role!=='ADMIN')){ clearSession(); showAuthScreen(); } });
+  })();
 })();
 </script>
 </body>
