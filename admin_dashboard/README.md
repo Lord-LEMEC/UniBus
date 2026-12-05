@@ -34,7 +34,17 @@ Serveur : `https://unibus-backend-dhhh.onrender.com/api/v1` — connexion réser
 
 ⚠️ Le serveur limite à 60 requêtes/minute : chaque section se charge à l'ouverture, les positions arrivent par Socket.IO.
 
+## 🧭 Carte : itinéraires, temps d'arrivée et cars 3D
+- Lignes tracées **par les rues** (Mapbox Directions), distance et durée par ligne et entre arrêts.
+- **Prochain arrêt** et **arrivée estimée** (avec trafic) dans la fiche d'un bus ; prochains bus en cliquant sur un arrêt.
+- **Optimiser l'ordre** des arrêts d'une ligne (Mapbox Optimization).
+- **Cars 3D** sur la carte (gris argenté, logo IUA), orientés selon le cap GPS ; bouton « 3D » et fenêtre « Voir le car en 3D ».
+- **Importer les données de test** (Lignes & arrêts) et **Changer mon mot de passe** (cadenas du profil).
+- Carte en **mode réel** (`simulate: false`) : seuls les vrais bus du serveur s'affichent, aucun bus de démonstration.
+
 ## 📁 Fichiers
+- `unibus-car3d.js` — cars 3D dessinés sur la carte
+- `car-3d-unibus-seul.html` — le car 3D seul (fenêtre « Voir le car en 3D »)
 - `index.html` — interface + connexion
 - `admin-data.js` / `admin.css` — sections branchées sur l'API
 - `unibus-carte.js` / `unibus-carte.css` — la carte (même code que le kit carte)

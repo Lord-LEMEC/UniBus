@@ -166,7 +166,7 @@
   function ensureMap(){
     if(carte) return;
     if(!window.UniBusCarte||!window.mapboxgl){ $('#mapHost').innerHTML='<div class="card err-card">La bibliothèque de carte n’a pas pu être chargée.</div>'; return; }
-    carte=UniBusCarte.init('#mapHost',{ token:MAPBOX_TOKEN, simulate:false, theme:'auto' });
+    carte=UniBusCarte.init('#mapHost',{ token:MAPBOX_TOKEN, simulate:false, theme:'auto', routing:true });
     carte.setStatus('Chargement des lignes et des bus…');
   }
   function loadMapData(force){
@@ -194,7 +194,7 @@
   function busLabel(busId){ var b=busById[busId]; return b?b.busNumber:String(busId).slice(0,4); }
   function applyPosition(p){
     if(!carte||!p||p.latitude==null) return;
-    carte.updateBus({ no:busLabel(p.busId), lng:p.longitude, lat:p.latitude, line:p.routeId, speed:p.speed,
+    carte.updateBus({ no:busLabel(p.busId), lng:p.longitude, lat:p.latitude, line:p.routeId, speed:p.speed, heading:p.heading,
       driver:driverByBus[p.busId]||'—', state:p.isStale?'stale':'live' });
   }
   function refreshPositions(){
@@ -379,10 +379,35 @@
       var all=list(rr[0]), order=list(rr[1]).map(function(s){ return s.id; });
       if(all.length<2){ toast('Pas assez d’arrêts','Crée au moins 2 arrêts dans l’onglet « Arrêts ».'); return; }
       modal({ title:'Arrêts de « '+rt.name+' »', hint:'Clique sur les arrêts <b>dans l’ordre de passage</b> (2 minimum). Re-clique pour retirer un arrêt.',
-        body:'<div class="full pick-list"></div>', submit:'Enregistrer l’ordre',
-        init:function(f){ var box=f.querySelector('.pick-list');
-          function draw(){ box.innerHTML=all.map(function(s){ var n=order.indexOf(s.id); return '<div class="pick'+(n>-1?' on':'')+'" data-id="'+s.id+'"><span class="ord">'+(n>-1?n+1:'')+'</span>'+esc(s.name)+'<span class="muted">'+(+s.latitude).toFixed(4)+', '+(+s.longitude).toFixed(4)+'</span></div>'; }).join(''); }
+        body:'<div class="full pick-list"></div><div class="full route-sum"><span class="rs-txt"></span><button type="button" class="btn btn-ghost btn-sm" data-opt>Optimiser l’ordre</button></div>', submit:'Enregistrer l’ordre',
+        init:function(f){ var box=f.querySelector('.pick-list'), sum=f.querySelector('.rs-txt'), ob=f.querySelector('[data-opt]'), seqN=0;
+          var byId={}; all.forEach(function(s){ byId[s.id]=s; });
+          function pts(ids){ return ids.map(function(id){ return [+byId[id].longitude,+byId[id].latitude]; }); }
+          function draw(){ box.innerHTML=all.map(function(s){ var n=order.indexOf(s.id); return '<div class="pick'+(n>-1?' on':'')+'" data-id="'+s.id+'"><span class="ord">'+(n>-1?n+1:'')+'</span>'+esc(s.name)+'<span class="muted">'+(+s.latitude).toFixed(4)+', '+(+s.longitude).toFixed(4)+'</span></div>'; }).join(''); summary(); }
+          // Distance et durée du trajet routier dans l’ordre choisi (Mapbox Directions)
+          var summary=debounce(function(extra){
+            var my=++seqN; ob.disabled=order.length<3||order.length>12; ob.title=order.length>12?'12 arrêts maximum pour l’optimisation':(order.length<3?'Choisis au moins 3 arrêts':'Garde le premier et le dernier arrêt, réordonne ceux du milieu');
+            if(order.length<2){ sum.textContent='Choisis au moins 2 arrêts pour voir le trajet.'; return; }
+            if(order.length>25){ sum.textContent='Plus de 25 arrêts : trajet non calculé.'; return; }
+            sum.textContent='Calcul du trajet…';
+            UniBusCarte.route(pts(order),MAPBOX_TOKEN).then(function(r){ if(my!==seqN) return; sum.innerHTML='Trajet par la route : <b>'+UniBusCarte.formatDistance(r.distance)+' · ~'+UniBusCarte.formatDuration(r.duration)+'</b> <span class="muted">(sans trafic)</span>'+(extra||''); })
+              .catch(function(){ if(my===seqN) sum.textContent='Trajet routier indisponible pour le moment.'; });
+          },350);
           box.onclick=function(e){ var p=e.target.closest('.pick'); if(!p) return; var id=p.dataset.id, n=order.indexOf(id); if(n>-1) order.splice(n,1); else order.push(id); draw(); };
+          // Meilleur ordre : départ et arrivée fixes, arrêts du milieu réordonnés (Mapbox Optimization)
+          ob.onclick=function(){
+            if(order.length<3) return; ob.disabled=true; ob.textContent='Optimisation…';
+            var before=null;
+            UniBusCarte.route(pts(order),MAPBOX_TOKEN).then(function(r){ before=r.duration; },function(){})
+              .then(function(){ return UniBusCarte.optimize(pts(order),MAPBOX_TOKEN); })
+              .then(function(res){
+                var old=order.slice(); order=res.order.map(function(i){ return old[i]; });
+                var gain=before!=null?Math.round((before-res.duration)/60):null, same=old.join()===order.join();
+                ob.textContent='Optimiser l’ordre'; draw();
+                summary(same?' · <span class="tag ok">déjà l’ordre le plus rapide</span>':(gain>0?' · <span class="tag ok">~'+gain+' min gagnées</span>':' · <span class="tag info">ordre optimisé</span>'));
+              })
+              .catch(function(e){ ob.textContent='Optimiser l’ordre'; ob.disabled=false; toast('Optimisation impossible',e.message||''); });
+          };
           draw(); },
         validate:function(){ if(order.length<2) return 'Choisis au moins 2 arrêts.'; },
         onSubmit:function(){ return send('PUT','/admin/routes/'+rt.id+'/stops',{stopIds:order}); },
@@ -392,10 +417,10 @@
   function loadLignes(){
     var el=document.getElementById('view-lignes');
     if(!el.dataset.built){ el.dataset.built='1';
-      section('lignes','Lignes & arrêts','Réseau enregistré sur le serveur (§5.4)','<button class="btn btn-ghost" id="stopAdd"><svg data-l="map-pin"></svg><span>Nouvel arrêt</span></button><button class="btn btn-primary" id="routeAdd"><svg data-l="plus"></svg><span>Nouvelle ligne</span></button>');
+      section('lignes','Lignes & arrêts','Réseau enregistré sur le serveur (§5.4)','<button class="btn btn-ghost" id="seedBtn"><svg data-l="plus"></svg><span>Importer les données de test</span></button><button class="btn btn-ghost" id="stopAdd"><svg data-l="map-pin"></svg><span>Nouvel arrêt</span></button><button class="btn btn-primary" id="routeAdd"><svg data-l="plus"></svg><span>Nouvelle ligne</span></button>');
       var bar=$('.sec-bar',el); bar.innerHTML=searchBox('Rechercher…'); icons(el);
       $('input',bar).addEventListener('input',debounce(function(e){ lState.search=e.target.value.trim(); lState.page=1; loadLignes(); },400));
-      $('#routeAdd').onclick=function(){ routeForm(); }; $('#stopAdd').onclick=function(){ stopForm(); };
+      $('#routeAdd').onclick=function(){ routeForm(); }; $('#stopAdd').onclick=function(){ stopForm(); }; $('#seedBtn').onclick=seedForm;
     }
     var tabs=$('.sec-tabs',el);
     tabs.innerHTML='<div class="tabs"><button class="tab'+(lState.tab==='routes'?' on':'')+'" data-t="routes">Lignes</button><button class="tab'+(lState.tab==='stops'?' on':'')+'" data-t="stops">Arrêts</button></div>';
@@ -418,7 +443,12 @@
           if(t.dataset.a==='show'){ var tr=t.closest('tr'), nx=tr.nextElementSibling; if(nx&&nx.classList.contains('sub')){ nx.remove(); return; }
             var sub=document.createElement('tr'); sub.className='sub'; sub.innerHTML='<td colspan="5">Chargement…</td>'; tr.after(sub);
             get('/routes/'+rt.id+'/stops',30000).then(function(s){ var st=list(s);
-              sub.firstChild.innerHTML=!s.ok?esc(errMsg(s)):(st.length?'<div class="stop-list">'+st.map(function(x,k){ return (k?'<span class="arr">→</span>':'')+'<span class="st"><i>'+x.stopOrder+'</i>'+esc(x.name)+'</span>'; }).join('')+'</div>':'<span class="muted">Aucun arrêt : clique sur « Arrêts » pour en ajouter.</span>'); }); }
+              function paint(legs,r){ sub.firstChild.innerHTML=!s.ok?esc(errMsg(s)):(st.length?'<div class="stop-list">'+st.map(function(x,k){ return (k?'<span class="arr">'+(legs?'→ '+UniBusCarte.formatDuration(legs[k-1].duration)+' →':'→')+'</span>':'')+'<span class="st"><i>'+x.stopOrder+'</i>'+esc(x.name)+'</span>'; }).join('')+'</div>'
+                +(r?'<div class="route-total">Trajet par la route : <b>'+UniBusCarte.formatDistance(r.distance)+' · ~'+UniBusCarte.formatDuration(r.duration)+'</b> <span class="muted">(sans trafic, de bout en bout)</span></div>':(st.length>=2?'<div class="route-total muted">Calcul du trajet routier…</div>':''))
+                :'<span class="muted">Aucun arrêt : clique sur « Arrêts » pour en ajouter.</span>'); }
+              paint(null,null);
+              if(s.ok && st.length>=2 && st.length<=25) UniBusCarte.route(st.map(function(x){ return [+x.longitude,+x.latitude]; }),MAPBOX_TOKEN).then(function(r){ paint(r.legs,r); },function(){ var t=sub.querySelector('.route-total'); if(t) t.textContent='Trajet routier indisponible pour le moment.'; });
+            }); }
         };
       });
     } else {
@@ -437,6 +467,64 @@
       });
     }
   }
+
+  /* ---------- Données de test (phase de test de l'équipe) ----------
+     Coordonnées approximatives (±100–300 m) autour de l'Université FHB, Abidjan.
+     L'import est idempotent : un arrêt ou une ligne qui existe déjà (même nom) n'est pas recréé. */
+  var SEED_STOPS=[
+    ['Université FHB (Cocody)',5.3460,-3.9870],['Cité universitaire Mermoz',5.3400,-3.9950],['Cocody Saint-Jean',5.3330,-4.0010],
+    ['Plateau (Cité administrative)',5.3245,-4.0180],['Riviéra 2 (carrefour)',5.3520,-3.9740],['Riviéra Palmeraie',5.3700,-3.9550],
+    ['Deux Plateaux (Vallons)',5.3600,-3.9960],['Angré Château',5.3880,-3.9850],['Adjamé Gare',5.3560,-4.0230],['Treichville Gare',5.2980,-4.0060]];
+  var SEED_ROUTES=[
+    {name:'Ligne 1 · Riviéra – Plateau',startPoint:'Riviéra Palmeraie',endPoint:'Plateau',stops:[5,4,0,2,3]},
+    {name:'Ligne 2 · Angré – Adjamé',startPoint:'Angré Château',endPoint:'Adjamé Gare',stops:[7,6,0,1,8]}];
+  function norm(t){ return String(t||'').trim().toLowerCase(); }
+  function seedForm(){
+    modal({ title:'Importer les données de test', submit:'Importer',
+      hint:'Crée sur le serveur <b>10 arrêts</b> autour de l’Université FHB (coordonnées approximatives) et <b>2 lignes</b> avec leurs arrêts dans l’ordre :<br>• Ligne 1 · Riviéra – Plateau<br>• Ligne 2 · Angré – Adjamé<br><br>Ce qui existe déjà (même nom) n’est pas recréé. Ce sont de vraies données dans la base de l’équipe : préviens-la qu’il s’agit de données de test.',
+      onSubmit:function(v,form){
+        var btn=form.querySelector('[type=submit]'), made={stops:0,routes:0}, byName={};
+        function step(t){ btn.textContent=t; }
+        function seq(list,fn){ return list.reduce(function(p,x,i){ return p.then(function(r){ if(r&&r.ok===false) return r; return fn(x,i); }); },Promise.resolve()); }
+        function pause(){ return new Promise(function(res){ setTimeout(res,250); }); }   // limite serveur : 60 requêtes / min
+        return API.call('/stops'+qs({limit:100})).then(function(r){
+          if(!r.ok) return r; list(r).forEach(function(s){ byName[norm(s.name)]=s.id; });
+          return seq(SEED_STOPS,function(st,i){
+            if(byName[norm(st[0])]) return Promise.resolve();
+            step('Arrêts… '+(i+1)+'/'+SEED_STOPS.length);
+            return API.call('/admin/stops',{method:'POST',body:{name:st[0],latitude:st[1],longitude:st[2],description:'Arrêt de test'}}).then(function(x){ if(x.ok){ byName[norm(st[0])]=x.data.id; made.stops++; } return pause().then(function(){ return x.ok?null:x; }); });
+          });
+        }).then(function(r){
+          if(r&&r.ok===false) return r;
+          return API.call('/routes'+qs({limit:100})).then(function(rr){
+            if(!rr.ok) return rr; var existing={}; list(rr).forEach(function(x){ existing[norm(x.name)]=x; });
+            return seq(SEED_ROUTES,function(rt,i){
+              step('Lignes… '+(i+1)+'/'+SEED_ROUTES.length);
+              var ids=rt.stops.map(function(k){ return byName[norm(SEED_STOPS[k][0])]; });
+              var ex=existing[norm(rt.name)];
+              var create=ex?Promise.resolve({ok:true,data:ex}):API.call('/admin/routes',{method:'POST',body:{name:rt.name,startPoint:rt.startPoint,endPoint:rt.endPoint,status:'ACTIVE'}});
+              return create.then(function(c){
+                if(!c.ok) return c; if(!ex) made.routes++;
+                if(ex && ex._count && ex._count.routeStops>=2) return null;   // ligne déjà configurée : on n'y touche pas
+                return pause().then(function(){ return API.call('/admin/routes/'+c.data.id+'/stops',{method:'PUT',body:{stopIds:ids}}); }).then(function(x){ return x.ok?null:x; });
+              });
+            });
+          });
+        }).then(function(r){ cache={}; mapLoaded=0; if(r&&r.ok===false) return r; return {ok:true,data:made}; });
+      },
+      done:function(r){ var m=r.data; toast('Données de test importées',m.stops+' arrêt(s) et '+m.routes+' ligne(s) créés'); lState.tab='routes'; loadLignes(); } });
+  }
+  /* ---------- Mon mot de passe — POST /auth/change-password ---------- */
+  function changePwdForm(){
+    modal({ title:'Changer mon mot de passe', submit:'Changer',
+      hint:'Après le changement, toutes tes sessions sont fermées : tu devras te reconnecter avec le nouveau mot de passe.',
+      body:fld('currentPassword','Mot de passe actuel',{type:'password',full:true})+fld('newPassword','Nouveau mot de passe',{type:'password',ph:'8 caractères minimum'})+fld('confirm','Confirmer',{type:'password'}),
+      validate:function(v){ if(!v.currentPassword) return 'Saisis ton mot de passe actuel.'; if((v.newPassword||'').length<8) return 'Le nouveau mot de passe doit faire au moins 8 caractères.';
+        if(v.newPassword!==v.confirm) return 'Les deux nouveaux mots de passe ne correspondent pas.'; if(v.newPassword===v.currentPassword) return 'Le nouveau mot de passe doit être différent de l\'actuel.'; },
+      onSubmit:function(v){ return API.call('/auth/change-password',{method:'POST',body:{currentPassword:v.currentPassword,newPassword:v.newPassword}}); },
+      done:function(){ APP.logout('Mot de passe changé. Reconnecte-toi avec ton nouveau mot de passe.'); } });
+  }
+  var pb=document.getElementById('pwdBtn'); if(pb) pb.addEventListener('click',changePwdForm);
 
   /* =========================================================
      TRAJETS — /admin/trips

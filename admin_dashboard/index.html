@@ -235,7 +235,7 @@
     <button class="nav-item" data-view="trajets"><svg data-l="navigation"></svg><span class="txt">Trajets</span></button>
     <button class="nav-item" data-view="incidents"><svg data-l="triangle-alert"></svg><span class="txt">Incidents</span><span class="badge" id="badgeInc" hidden></span></button>
     <div class="spacer"></div>
-    <div class="profile"><div class="avatar" id="profileAvatar">UB</div><div class="meta"><b id="profileName">Administrateur</b><span>Administrateur</span></div><button class="logout-btn" id="logoutBtn" aria-label="Se déconnecter"><svg data-l="log-out"></svg></button></div>
+    <div class="profile"><div class="avatar" id="profileAvatar">UB</div><div class="meta"><b id="profileName">Administrateur</b><span>Administrateur</span></div><button class="logout-btn" id="pwdBtn" aria-label="Changer mon mot de passe" title="Changer mon mot de passe"><svg data-l="lock"></svg></button><button class="logout-btn" id="logoutBtn" aria-label="Se déconnecter" title="Se déconnecter" style="margin-left:0"><svg data-l="log-out"></svg></button></div>
   </aside>
   <div class="scrim" id="scrim"></div>
 
@@ -355,7 +355,7 @@
 
   /* Les données réelles (tableau de bord, carte, sections) sont gérées par admin-data.js */
   window.UNIBUS_MAPBOX_TOKEN=MAPBOX_TOKEN;
-  window.UniBusApp={ toast:toast, renderIcons:renderIcons, setView:setView, current:function(){ var v=document.querySelector('.view:not([hidden])'); return v?v.id.replace('view-',''):'dashboard'; } };
+  window.UniBusApp={ logout:function(msg){ var s=getSession(); clearSession(); showAuthScreen(msg); if(s) apiCall('/auth/logout',{method:'POST',body:{refreshToken:s.refreshToken}}); }, toast:toast, renderIcons:renderIcons, setView:setView, current:function(){ var v=document.querySelector('.view:not([hidden])'); return v?v.id.replace('view-',''):'dashboard'; } };
 
   /* ===== AUTHENTIFICATION (démo, sans backend) ===== */
   /* ===== Connexion via l'API UniBus (NestJS) =====
@@ -435,6 +435,7 @@
   })();
 })();
 </script>
+<script src="./unibus-car3d.js"></script>
 <script src="./unibus-carte.js"></script>
 <script src="./socket.io.min.js"></script>
 <script src="./admin-data.js"></script>

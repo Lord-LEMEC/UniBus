@@ -117,3 +117,34 @@
 .unibus-carte .ubc-status{position:absolute;z-index:6;top:62px;left:50%;transform:translateX(-50%);padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--ink);border-radius:30px;max-width:calc(100% - 32px);text-align:center}
 .unibus-carte .ubc-status[hidden]{display:none}
 @media (max-width:900px){ .unibus-carte .ubc-status{top:auto;bottom:118px} }
+
+/* ----- Trajet routier, prochain arrêt, temps d'arrivée ----- */
+.unibus-carte .ubc-ln{display:flex;flex-direction:column;gap:1px;min-width:0}
+.unibus-carte .ubc-ln small{font-size:10.5px;font-weight:600;color:var(--faint)}
+.unibus-carte .pp-eta{margin-top:11px;padding:9px 11px;border-radius:10px;background:var(--primary-soft);display:flex;flex-direction:column;gap:2px}
+.unibus-carte .pp-eta span{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--primary-ink)}
+.unibus-carte .pp-eta b{font-size:15px;color:var(--strong);font-weight:800}
+.unibus-carte .pp-eta b small{font-size:12px;font-weight:600;color:var(--muted)}
+.unibus-carte .pp-eta em{font-style:normal;font-size:10.5px;color:var(--faint)}
+.unibus-carte .pp-arr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border-soft);font-size:12px;color:var(--ink)}
+.unibus-carte .pp-arr span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.unibus-carte .pp-arr b{font-size:13px;color:var(--strong)}
+.unibus-carte .pp-arr small{font-size:11px;color:var(--faint)}
+.unibus-carte .pp-no.sm{width:26px;height:22px;border-radius:6px;font-size:11px;display:grid;place-items:center;color:#fff;font-weight:800;flex:0 0 auto}
+.unibus-carte .pp-stop{min-width:210px}
+
+/* ----- Cars 3D sur la carte + fenêtre « Voir le car en 3D » ----- */
+.unibus-carte .m-3d{width:44px;height:36px;border-radius:12px;font:800 13px/1 Inter,system-ui,sans-serif;color:var(--muted);cursor:pointer;letter-spacing:.02em}
+.unibus-carte .m-3d[aria-pressed="true"]{color:#fff;background:linear-gradient(140deg,var(--primary),var(--primary-deep));border-color:transparent}
+.unibus-carte .bus-marker.as3d .bm-circle{display:none}
+.unibus-carte .bus-marker.as3d .bm-no{font-size:11px;padding:2px 7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.unibus-carte .pp-3d{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:0 0 11px;height:32px;border:none;border-radius:9px;
+  background:linear-gradient(140deg,var(--primary),var(--primary-deep));color:#fff;font:700 12px Inter,system-ui,sans-serif;cursor:pointer}
+.unibus-carte .pp-3d svg{width:15px;height:15px}
+.unibus-carte .ubc-car3d{position:absolute;z-index:20;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(680px,calc(100% - 24px));padding:10px 12px 8px;border-radius:16px}
+.unibus-carte .ubc-car3d .c3-h{display:flex;align-items:center;gap:10px;padding:2px 2px 6px}
+.unibus-carte .ubc-car3d .c3-h b{font-size:14px;color:var(--strong)}
+.unibus-carte .ubc-car3d .c3-h span{font-size:12px;color:var(--faint)}
+.unibus-carte .ubc-car3d .c3-h button{margin-left:auto;width:30px;height:30px;border:none;border-radius:8px;background:var(--surface-3);color:var(--muted);font-size:18px;cursor:pointer}
+.unibus-carte .ubc-car3d iframe{display:block;width:100%;height:min(340px,52vh);border:0;border-radius:12px;color-scheme:light;background:radial-gradient(ellipse at 50% 35%,#FFFFFF 0%,#E9EDF2 55%,#D3D9E1 100%)}
+.unibus-carte .ubc-car3d p{margin:2px 0 0;text-align:center;font-size:11px;color:var(--faint)}
