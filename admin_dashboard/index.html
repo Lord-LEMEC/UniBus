@@ -6,7 +6,7 @@
 <title>UniBus Admin</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@700;800&display=swap">
 <link rel="stylesheet" href="./mapbox-gl.css">
 <link rel="stylesheet" href="./unibus-carte.css">
 <link rel="stylesheet" href="./admin.css">
@@ -164,7 +164,7 @@
   .app.collapsed .profile .logout-btn{display:none}
   .auth{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px 18px;overflow:auto;
     background:radial-gradient(1100px 560px at 15% -10%,var(--primary-soft),transparent 60%),radial-gradient(900px 500px at 100% 110%,var(--primary-soft),transparent 55%),var(--bg)}
-  .auth-wrap{width:100%;max-width:412px;display:flex;flex-direction:column}
+  .auth-wrap{width:100%;max-width:412px;display:flex;flex-direction:column;flex:0 0 auto}
   .auth-brand{display:flex;align-items:center;justify-content:center;gap:11px}
   .auth-brand .logo{width:46px;height:46px;border-radius:13px;background:linear-gradient(140deg,var(--primary),var(--primary-deep));display:grid;place-items:center;color:#fff;box-shadow:0 10px 24px -8px var(--primary-line)}
   .auth-brand .logo svg{width:26px;height:26px}
@@ -180,6 +180,7 @@
   .fld .inp input{border:none;background:none;outline:none;width:100%;font-size:14px;color:var(--ink);font-family:inherit}
   .fld .inp button{border:none;background:none;color:var(--faint);cursor:pointer;display:grid;flex:0 0 auto}
   .fld .inp button svg{width:17px;height:17px}
+  .fld .inp input::-ms-reveal,.fld .inp input::-ms-clear{display:none}  /* œil natif d'Edge (on a déjà le nôtre) */
   .auth-err{display:flex;align-items:center;gap:8px;background:var(--bad-soft);color:var(--bad);font-size:12.5px;font-weight:600;padding:10px 12px;border-radius:11px;margin-bottom:14px}
   .auth-err svg{width:16px;height:16px;flex:0 0 auto}
   .auth-submit{width:100%;justify-content:center;height:46px;font-size:14px;margin-top:4px}
@@ -190,17 +191,66 @@
   .auth-submit[disabled]{opacity:.7;cursor:wait;transform:none}
   .auth-switch{text-align:center;font-size:13.5px;color:var(--muted);margin-top:18px}
   .auth-switch a{color:var(--primary-ink);font-weight:700;cursor:pointer}
+  /* ===== Page de connexion « Vos cars, en temps réel » : nuit étoilée, route, le car apporte le formulaire ===== */
+  .auth{justify-content:flex-end;padding:28px max(5vw,24px);color-scheme:dark;
+    background:radial-gradient(900px 600px at 70% 30%,#1B3A86 0%,transparent 70%),radial-gradient(800px 500px at 10% 100%,#132B66 0%,transparent 70%),linear-gradient(180deg,#0A1638 0%,#0E2155 55%,#0A1840 100%)}
+  .auth-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .auth-hero{position:absolute;left:max(6vw,24px);top:max(8vh,32px);max-width:520px;z-index:2;color:#fff}
+  .auth-pill{display:inline-flex;align-items:center;gap:10px;padding:7px 18px 7px 7px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 30px -12px rgba(0,0,0,.6)}
+  .auth-pill .logo{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(140deg,#3B82F6,#1D4ED8);color:#fff}
+  .auth-pill .logo svg{width:20px;height:20px}
+  .auth-pill b{font-size:18px;font-weight:800;letter-spacing:-.02em;background:linear-gradient(90deg,#fff 40%,#8FB4FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .auth-hero h1{margin:30px 0 12px;font-family:'Sora',var(--font);font-size:clamp(30px,3.4vw,46px);line-height:1.05;font-weight:800;letter-spacing:-.03em}
+  .auth-hero p{margin:0;font-size:15.5px;color:#A9BBE3;max-width:46ch;line-height:1.5}
+  .auth-pin{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(96,165,250,.55),0 0 22px 8px rgba(96,165,250,.55);z-index:1;pointer-events:none}
+  .auth-pin::after{content:"";position:absolute;left:6px;top:14px;width:2px;height:30px;background:linear-gradient(#cfe0ff,rgba(207,224,255,0))}
+  .auth-pin::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid rgba(147,197,253,.6);animation:pinPulse 2s ease-out infinite}
+  @keyframes pinPulse{from{transform:scale(.5);opacity:1}to{transform:scale(1.8);opacity:0}}
+  .auth-bus{position:absolute;left:0;top:0;background-repeat:no-repeat;z-index:3;pointer-events:none;filter:drop-shadow(0 10px 10px rgba(0,0,0,.45));will-change:transform}
+  .auth-wrap{position:relative;z-index:4;max-width:380px;transform-origin:0 0;will-change:transform}
+  .auth .auth-brand,.auth .auth-sub{display:none}
+  .auth .auth-card{background:rgba(22,38,84,.55);border:1px solid rgba(255,255,255,.16);border-radius:26px;box-shadow:0 40px 80px -30px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.08);
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:26px 24px}
+  .auth .auth-card h2{font-family:'Sora',var(--font);color:#fff;font-size:26px;margin:0 0 4px}
+  .auth .auth-lead{margin:0 0 20px;color:#A9BBE3;font-size:13.5px}
+  .auth .fld label{color:#C7D4F2}
+  .auth .fld .inp{height:48px;border-radius:13px;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+  .auth .fld .inp:focus-within{background:rgba(255,255,255,.1);border-color:#8FB4FF;box-shadow:0 0 0 3px rgba(96,165,250,.25)}
+  .auth .fld .inp input{color:#fff;font-size:15px}
+  .auth .fld .inp input::placeholder{color:#7F93BF}
+  .auth .fld .inp svg,.auth .fld .inp button{color:#8FB4FF}
+  .auth .auth-submit{background:#fff;color:#0B1A3E;border-radius:14px;height:48px;font-size:15px;box-shadow:0 14px 30px -14px rgba(0,0,0,.6)}
+  .auth .auth-submit:hover{filter:none;background:#EAF1FF}
+  .auth .auth-err{background:rgba(248,113,113,.14);color:#FCA5A5}
+  .auth .auth-note{background:rgba(96,165,250,.12);color:#C7D8FF}
+  .auth .auth-switch{color:#A9BBE3}.auth .auth-switch a{color:#8FB4FF}
+  .auth .auth-txt{color:#A9BBE3}.auth .auth-txt b,.auth .auth-steps{color:#fff}
+  @media (max-width:900px){
+    .auth{flex-direction:column;justify-content:flex-start;align-items:center;padding:24px 18px 32px}
+    .auth-hero{position:relative;left:auto;top:auto;max-width:412px;width:100%;margin-bottom:190px}
+    .auth-hero h1{margin:20px 0 8px;font-size:30px}.auth-hero p{font-size:14px}
+    .auth-wrap{max-width:412px}
+  }
 </style>
 </head>
 <body>
 <!-- ===== Connexion / Inscription ===== -->
 <div class="auth" id="authScreen">
-  <div class="auth-wrap">
+  <svg class="auth-scene" id="authScene" aria-hidden="true"></svg>
+  <div class="auth-pin" id="authPin" aria-hidden="true"></div>
+  <div class="auth-bus" id="authBus" aria-hidden="true"></div>
+  <div class="auth-hero">
+    <div class="auth-pill"><div class="logo"><svg data-l="bus-front"></svg></div><b>UniBus</b></div>
+    <h1>Vos cars,<br>en temps réel.</h1>
+    <p>Où ils sont, dans combien de temps ils arrivent, et tout le réseau de l'IUA sous vos yeux.</p>
+  </div>
+  <div class="auth-wrap" id="authWrap">
     <div class="auth-brand"><div class="logo"><svg data-l="bus-front"></svg></div><b>UniBus</b></div>
     <div class="auth-sub">Portail Administrateur</div>
 
     <div class="auth-card" id="loginCard">
       <h2>Connexion</h2>
+      <p class="auth-lead">Portail administrateur UniBus.</p>
       <div class="fld"><label for="loginEmail">Adresse e-mail</label><div class="inp"><svg data-l="mail"></svg><input id="loginEmail" type="email" autocomplete="email" placeholder="admin@unibus.ci"></div></div>
       <div class="fld"><label for="loginPass">Mot de passe</label><div class="inp"><svg data-l="lock"></svg><input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" id="loginEye" aria-label="Afficher le mot de passe"><svg data-l="eye"></svg></button></div></div>
       <div class="auth-err" id="loginErr" hidden><svg data-l="triangle-alert"></svg><span></span></div>
@@ -439,5 +489,6 @@
 <script src="./unibus-carte.js"></script>
 <script src="./socket.io.min.js"></script>
 <script src="./admin-data.js"></script>
+<script src="./connexion-route.js"></script>
 </body>
 </html>

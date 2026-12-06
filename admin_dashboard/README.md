@@ -42,7 +42,13 @@ Serveur : `https://unibus-backend-dhhh.onrender.com/api/v1` — connexion réser
 - **Importer les données de test** (Lignes & arrêts) et **Changer mon mot de passe** (cadenas du profil).
 - Carte en **mode réel** (`simulate: false`) : seuls les vrais bus du serveur s'affichent, aucun bus de démonstration.
 
+## 🌙 Page de connexion animée
+- Fond bleu nuit étoilé et route en virages ; le car UniBus (vrai modèle 3D) roule en portant le formulaire en miniature, puis le formulaire s'agrandit à sa place au repère lumineux.
+- Rejouée à chaque retour sur l'écran de connexion ; version simplifiée sur téléphone ; désactivée si « réduire les animations » est activé.
+
 ## 📁 Fichiers
+- `connexion-route.js` — animation de la page de connexion
+- `car-sprite.webp` — le car 3D rendu sous 48 angles (utilisé par l'animation)
 - `unibus-car3d.js` — cars 3D dessinés sur la carte
 - `car-3d-unibus-seul.html` — le car 3D seul (fenêtre « Voir le car en 3D »)
 - `index.html` — interface + connexion

@@ -912,7 +912,7 @@ void main() {
    */
   function createLayer(opts) {
     opts = opts || {};
-    const lengthPx = opts.lengthPx || 48;
+    const lengthPx = opts.lengthPx === undefined ? 48 : opts.lengthPx;   // 0 = taille réelle (12,5 m)
     let map = null, prog = null, U = {}, A = {}, meshes = [], textures = {}, shadow = null, lib = null, vaoExt = null;
 
     function shader(gl, type, src) {
