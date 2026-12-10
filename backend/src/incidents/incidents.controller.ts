@@ -17,7 +17,7 @@ export class IncidentsController {
 
   // Pour réserver le signalement aux chauffeurs, retirer 'STUDENT' de cette ligne
   @Roles('DRIVER', 'STUDENT')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Post()
   create(@Body() dto: CreateIncidentDto, @CurrentUser() user: AuthUser) {
     return this.incidents.create(dto, user);
