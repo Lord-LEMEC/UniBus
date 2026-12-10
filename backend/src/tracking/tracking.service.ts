@@ -27,6 +27,7 @@ export interface TripStatusEvent {
   endedAt: string | null;
   at: string;
 }
+
 export interface IncidentEvent {
   name: 'incident:created' | 'incident:updated';
   payload: unknown;
@@ -104,8 +105,8 @@ export class TrackingService {
   publishTripStatus(event: TripStatusEvent) {
     this.tripStatus$.next(event);
   }
-  
-    publishIncident(name: IncidentEvent['name'], payload: unknown, reporterId: string | null) {
+
+  publishIncident(name: IncidentEvent['name'], payload: unknown, reporterId: string | null) {
     this.incident$.next({ name, payload, reporterId });
   }
 

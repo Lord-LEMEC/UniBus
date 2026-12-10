@@ -238,10 +238,9 @@ model Incident {
   status      IncidentStatus @default(NEW)
   createdAt   DateTime       @default(now()) @map("created_at")
 
-  trip   Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
-  driver Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
-  bus    Bus?    @relation(fields: [busId], references: [id], onDelete: SetNull)
-
+  trip         Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  driver       Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  bus          Bus?    @relation(fields: [busId], references: [id], onDelete: SetNull)
   reportedById String? @map("reported_by_id") @db.Uuid
   reportedBy   User?   @relation(fields: [reportedById], references: [id], onDelete: SetNull)
 
