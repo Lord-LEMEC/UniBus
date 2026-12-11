@@ -231,11 +231,13 @@ Un compte peut avoir jusqu'à 10 appareils. Au-delà, les plus anciens sont reti
 
 Chaque notification contient un `title` et un `body`, qui s'affichent directement, ainsi qu'un champ `data` pour la navigation dans l'app. Toutes les valeurs de `data` sont des **chaînes de caractères**.
 
+Toutes les notifications contiennent `data.type` et `data.notificationId`, l'identifiant de la notification en base pour ce destinataire. Les autres champs dépendent du déclencheur :
+
 | Déclencheur | Destinataires | `data` |
 |---|---|---|
-| Un chauffeur signale un incident | Étudiants ayant la ligne en favori | `{ type: "INCIDENT", incidentId, routeId }` |
-| Un administrateur change le statut d'un incident | Auteur du signalement | `{ type: "INCIDENT", incidentId, status }` |
-| Un administrateur publie une annonce | Étudiants, chauffeurs, ou tous | `{ type: "ANNOUNCEMENT" }` |
+| Un chauffeur signale un incident | Étudiants ayant la ligne en favori | `{ type: "INCIDENT", notificationId, incidentId, routeId }` |
+| Un administrateur change le statut d'un incident | Auteur du signalement | `{ type: "INCIDENT", notificationId, incidentId, status }` |
+| Un administrateur publie une annonce | Étudiants, chauffeurs, ou tous | `{ type: "ANNOUNCEMENT", notificationId }` |
 
 Utilisez `data.type` pour choisir l'écran à ouvrir. Les types `BUS_APPROACHING`, `DELAY` et `LINE_INTERRUPTED` sont déjà prévus mais ne sont pas encore envoyés. Si l'app reçoit un type qu'elle ne connaît pas, elle doit ouvrir l'écran des notifications.
 
@@ -249,7 +251,7 @@ Utilisez `data.type` pour choisir l'écran à ouvrir. Les types `BUS_APPROACHING
 | `PATCH` | `/notifications/read-all` | Tout marquer comme lu, renvoie `{ updated }` |
 | `POST` | `/notifications/announcements` | Administrateur uniquement : `{ title, message, audience }`, avec `audience` parmi `STUDENT`, `DRIVER` et `ALL` |
 
-La notification push ne contient pas l'identifiant de la notification en base. Pour la marquer comme lue après un appui sur la notification push, rechargez `/notifications` et utilisez l'`id` de l'élément.
+Quand l'utilisateur appuie sur une notification push, appelez `PATCH /notifications/<data.notificationId>/read` pour la marquer comme lue. Inutile de recharger la liste.
 
 ---
 
