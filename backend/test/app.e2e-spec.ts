@@ -1,29 +1,25 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import type { App } from 'supertest/types';
+import { API, createE2eApp } from './utils/e2e-app';
 
-describe('AppController (e2e)', () => {
+describe('Santé (e2e)', () => {
   let app: INestApplication<App>;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+  beforeAll(async () => {
+    ({ app } = await createE2eApp());
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
-  });
-
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+  });
+
+  it('GET /health répond sans authentification', async () => {
+    const res = await request(app.getHttpServer()).get(`${API}/health`).expect(200);
+    expect(res.body).toMatchObject({ status: 'ok' });
+  });
+
+  it('une route protégée refuse une requête sans jeton', () => {
+    return request(app.getHttpServer()).get(`${API}/auth/me`).expect(401);
   });
 });
