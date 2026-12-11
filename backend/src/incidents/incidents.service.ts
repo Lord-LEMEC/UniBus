@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../common/decorators/current-user.decorator';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TrackingService } from '../tracking/tracking.service';
 import { CreateIncidentDto } from './dto/create-incident.dto';
@@ -30,11 +31,31 @@ const TRANSITIONS: Record<string, string[]> = {
   RESOLVED: ['IN_PROGRESS'],
 };
 
+const TYPE_LABELS: Record<string, string> = {
+  BREAKDOWN: 'Panne',
+  ACCIDENT: 'Accident',
+  DELAY: 'Retard',
+  TRAFFIC: 'Embouteillage',
+  OTHER: 'Incident',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  NEW: 'à traiter',
+  IN_PROGRESS: 'en cours de traitement',
+  RESOLVED: 'résolu',
+};
+
+// Longueur raisonnable pour l'aperçu d'une notification sur l'écran verrouillé
+const PREVIEW_LENGTH = 140;
+
 @Injectable()
 export class IncidentsService {
+  private readonly logger = new Logger(IncidentsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tracking: TrackingService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(dto: CreateIncidentDto, user: AuthUser) {
@@ -107,6 +128,10 @@ export class IncidentsService {
     });
     await this.audit(user.id, 'INCIDENT_CREATED', { incidentId: incident.id, type: incident.type });
     this.tracking.publishIncident('incident:created', incident, user.id);
+    // Seuls les signalements des chauffeurs partent en push : ceux des étudiants ne sont pas vérifiés
+    if (user.role === 'DRIVER' && incident.trip) {
+      await this.notifyRouteFollowers(incident, user.id);
+    }
     return incident;
   }
 
@@ -161,7 +186,38 @@ export class IncidentsService {
     const incident = await this.prisma.incident.findUniqueOrThrow({ where: { id }, select: INCIDENT_SELECT });
     await this.audit(actorId, 'INCIDENT_STATUS_CHANGED', { incidentId: id, from: current.status, to: dto.status });
     this.tracking.publishIncident('incident:updated', incident, current.reportedById);
+    if (current.reportedById && current.reportedById !== actorId) {
+      this.notifications.dispatch([current.reportedById], {
+        type: 'INCIDENT',
+        title: 'Suivi de votre signalement',
+        message: `Votre signalement « ${TYPE_LABELS[incident.type] ?? 'Incident'} » est ${STATUS_LABELS[dto.status]}.`,
+        data: { incidentId: id, status: dto.status },
+      });
+    }
     return incident;
+  }
+
+  private async notifyRouteFollowers(
+    incident: { id: string; type: string; description: string; trip: { route: { id: string; name: string } } | null },
+    reporterId: string,
+  ) {
+    if (!incident.trip) return;
+    const { route } = incident.trip;
+    // Une erreur ici ne doit pas faire échouer le signalement, déjà enregistré
+    try {
+      const followers = await this.notifications.routeFollowerIds(route.id, reporterId);
+      const preview = incident.description.length > PREVIEW_LENGTH
+        ? `${incident.description.slice(0, PREVIEW_LENGTH - 1)}…`
+        : incident.description;
+      this.notifications.dispatch(followers, {
+        type: 'INCIDENT',
+        title: `${TYPE_LABELS[incident.type] ?? 'Incident'} sur la ligne ${route.name}`,
+        message: preview,
+        data: { incidentId: incident.id, routeId: route.id },
+      });
+    } catch (err) {
+      this.logger.error(`Destinataires introuvables pour l'incident ${incident.id}`, err instanceof Error ? err.stack : String(err));
+    }
   }
 
   // L'administrateur voit tout ; les autres ne voient que ce qu'ils ont signalé
