@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/env.dart';
 import '../../models/bus_location.dart';
+import '../../models/service_message.dart';
 import '../../models/transit.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/core_providers.dart';
@@ -30,8 +32,41 @@ final realtimeConnectedProvider = StreamProvider<bool>((ref) async* {
   yield* gateway.connection;
 });
 
-/// Annonces et incidents diffusés aux étudiants.
-final serviceMessagesProvider = StreamProvider<ServiceMessage>((ref) => ref.watch(realtimeGatewayProvider).messages);
+/// Annonces et incidents adressés à l'étudiant : notifications non lues
+/// enregistrées par le serveur (GET /notifications), relevées à
+/// intervalle régulier puis marquées comme lues une fois affichées.
+final serviceMessagesProvider = StreamProvider<ServiceMessage>((ref) {
+  final userId = ref.watch(authControllerProvider.select((a) => a is AuthSignedIn ? a.user.id : null));
+  if (userId == null) return const Stream.empty();
+  final repo = ref.watch(transitRepositoryProvider);
+  final seen = <String>{};
+  final out = StreamController<ServiceMessage>();
+
+  Future<void> poll() async {
+    try {
+      final unread = await repo.unreadNotifications();
+      // Le serveur renvoie la plus récente en premier : on affiche dans
+      // l'ordre d'arrivée, la plus récente reste donc à l'écran.
+      for (final m in unread.reversed) {
+        final id = m.id;
+        if (id != null && !seen.add(id)) continue;
+        if (out.isClosed) return;
+        out.add(m);
+        if (id != null) unawaited(repo.markNotificationRead(id).catchError((Object _) {}));
+      }
+    } catch (_) {
+      /* hors ligne : nouvel essai au prochain relevé */
+    }
+  }
+
+  unawaited(poll());
+  final timer = Timer.periodic(Env.notificationsPollInterval, (_) => poll());
+  ref.onDispose(() {
+    timer.cancel();
+    out.close();
+  });
+  return out.stream;
+});
 
 final liveBusesProvider = NotifierProvider<LiveBusesController, Map<String, BusLocation>>(LiveBusesController.new);
 
@@ -46,8 +81,7 @@ class LiveBusesController extends Notifier<Map<String, BusLocation>> {
   @override
   Map<String, BusLocation> build() {
     final gateway = ref.watch(realtimeGatewayProvider);
-    final auth = ref.read(authControllerProvider);
-    gateway.connect(auth is AuthSignedIn ? auth.session.accessToken : null);
+    gateway.connect();
 
     final subs = <StreamSubscription<dynamic>>[
       gateway.locations.listen(_onLocation),

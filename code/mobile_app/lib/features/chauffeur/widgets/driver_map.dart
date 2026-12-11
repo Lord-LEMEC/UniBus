@@ -8,7 +8,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../models/transit.dart';
 import '../../../widgets/basemap.dart';
 import '../../../widgets/map_widgets.dart';
-import '../../passager/student_style.dart';
 import '../tracking_controller.dart';
 
 /// Carte compacte : tracé de la ligne et position réelle du chauffeur.

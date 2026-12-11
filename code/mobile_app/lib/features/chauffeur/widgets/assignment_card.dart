@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../models/trip.dart';
-import '../../passager/student_style.dart';
 import 'driver_glass.dart';
 
 /// Carte principale : bus, ligne et trajet attribués par l'administration.

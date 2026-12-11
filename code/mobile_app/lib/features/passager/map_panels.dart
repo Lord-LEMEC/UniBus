@@ -10,7 +10,7 @@ import '../../core/utils/geo.dart' show PathGeometry;
 import '../../models/bus_location.dart';
 import '../../models/transit.dart';
 import '../../providers/core_providers.dart';
-import '../../services/realtime_gateway.dart';
+import '../../models/service_message.dart';
 import '../../widgets/liquid_glass.dart';
 import 'around_me.dart' show metersBetween;
 import 'bus_3d.dart';
@@ -20,8 +20,8 @@ import 'transit_providers.dart';
 
 /// Composants de la carte en temps réel (maquette Claude Design, lot 05).
 
-const _orange = Color(0xFFFFB86B);
-const _red = Color(0xFFFF7A7A);
+const _orange = AppColors.nightWarning;
+const _red = AppColors.nightDanger;
 
 /// Couleur d'une ligne, éclaircie pour la carte de nuit.
 Color mapLineColor(int index) => Color.lerp(AppColors.lineColor(index), Colors.white, 0.38)!;
@@ -97,7 +97,7 @@ class MapTopBar extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: error != null ? const Color(0xFFFF8A8A) : StudentColors.muted,
+                    color: error != null ? StudentColors.errorText : StudentColors.muted,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -236,7 +236,7 @@ class ConnectionBanner extends StatelessWidget {
               'Au-delà de 30 s, elles passeront en « non actualisée ».';
     return LiquidGlass(
       radius: 20,
-      tint: offline ? const Color(0xFF3A1027) : const Color(0xFF0B1A3F),
+      tint: offline ? StudentColors.glassTintOffline : StudentColors.glassTint,
       tintOpacity: 0.62,
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
       child: Row(
@@ -294,9 +294,9 @@ class ServiceMessageCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
         decoration: BoxDecoration(
-          color: incident ? const Color(0xFFB8540E) : Colors.white,
+          color: incident ? StudentColors.incident : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
+          boxShadow: const [BoxShadow(color: StudentColors.shadow, blurRadius: 18, offset: Offset(0, 8))],
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

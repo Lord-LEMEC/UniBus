@@ -30,13 +30,13 @@ import 'student_style.dart';
 // ------------------------------------------------------------------ modèles
 
 enum PlaceCategory {
-  pharmacy('Pharmacies', 'Pharmacie', Icons.local_pharmacy_rounded, Color(0xFF3DDC97), ['pharmacy']),
-  health('Santé', 'Clinique', Icons.local_hospital_rounded, Color(0xFFFF6B81), ['hospital', 'clinic']),
-  food('Manger', 'Restaurant', Icons.restaurant_rounded, Color(0xFFFFB547), ['restaurant', 'fast food']),
-  shop('Courses', 'Supermarché', Icons.shopping_basket_rounded, Color(0xFF8FB4FF), ['supermarket']),
-  bank('Banques', 'Banque', Icons.account_balance_rounded, Color(0xFFB892FF), ['bank']),
-  school('Écoles', 'École', Icons.school_rounded, Color(0xFF5AD1FF), ['school', 'university']),
-  fuel('Carburant', 'Station-service', Icons.local_gas_station_rounded, Color(0xFFFF8A5B), ['fuel']);
+  pharmacy('Pharmacies', 'Pharmacie', Icons.local_pharmacy_rounded, PlaceColors.pharmacy, ['pharmacy']),
+  health('Santé', 'Clinique', Icons.local_hospital_rounded, PlaceColors.health, ['hospital', 'clinic']),
+  food('Manger', 'Restaurant', Icons.restaurant_rounded, PlaceColors.food, ['restaurant', 'fast food']),
+  shop('Courses', 'Supermarché', Icons.shopping_basket_rounded, PlaceColors.shop, ['supermarket']),
+  bank('Banques', 'Banque', Icons.account_balance_rounded, PlaceColors.bank, ['bank']),
+  school('Écoles', 'École', Icons.school_rounded, PlaceColors.school, ['school', 'university']),
+  fuel('Carburant', 'Station-service', Icons.local_gas_station_rounded, PlaceColors.fuel, ['fuel']);
 
   const PlaceCategory(this.label, this.one, this.icon, this.color, this.queries);
 
@@ -497,7 +497,7 @@ class PlacePin extends StatelessWidget {
                         color: selected ? Colors.white : Colors.white.withValues(alpha: 0.85),
                         spreadRadius: selected ? 3 : 1.5,
                       ),
-                    const BoxShadow(color: Color(0x80000000), blurRadius: 14, offset: Offset(0, 6)),
+                    const BoxShadow(color: StudentColors.shadowStrong, blurRadius: 14, offset: Offset(0, 6)),
                   ],
                 ),
                 child: Icon(place.icon, size: s * (cat == null ? 0.58 : 0.6), color: StudentColors.ink),
@@ -598,7 +598,7 @@ class WalkBubble extends StatelessWidget {
           color: est ? StudentColors.night.withValues(alpha: 0.92) : Colors.white,
           borderRadius: BorderRadius.circular(999),
           border: est ? Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1.5) : null,
-          boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 16, offset: Offset(0, 6))],
+          boxShadow: const [BoxShadow(color: StudentColors.shadowMedium, blurRadius: 16, offset: Offset(0, 6))],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -708,7 +708,7 @@ class _MePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    const blue = Color(0xFF4C8DFF);
+    const blue = StudentColors.userCone;
     if (heading != null) {
       final a = (heading! - 90) * math.pi / 180;
       const spread = 0.55;

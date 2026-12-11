@@ -67,8 +67,10 @@ class DriverController extends AsyncNotifier<DriverAssignment?> {
         throw ApiException(_accessMessage(access));
       }
     }
-    if (action == TripAction.end) {
-      await tracking.flushNow(); // dernières positions avant la clôture
+    if (action == TripAction.pause || action == TripAction.end) {
+      // Dernières positions AVANT le changement d'état : une fois le trajet
+      // suspendu ou clos, le serveur les refuserait.
+      await tracking.flushNow();
     }
 
     final updated = await ref.read(driverRepositoryProvider).changeTripState(trip.id, action);

@@ -7,7 +7,6 @@ import '../../core/network/api_exception.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/common.dart';
-import '../passager/student_style.dart';
 import 'auth_widgets.dart';
 import 'login_screen.dart';
 import 'road_stage.dart';

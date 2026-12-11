@@ -10,6 +10,7 @@ import '../../models/transit.dart';
 import 'around_me.dart';
 import 'eta.dart';
 import 'map_panels.dart' show LineNumberDot, mapLineColor;
+import '../../core/theme/app_theme.dart';
 import 'student_style.dart';
 import 'transit_providers.dart';
 
@@ -17,8 +18,8 @@ import 'transit_providers.dart';
 /// accueil, liste d'une catégorie, fiche d'un lieu, recherche, et leurs
 /// états (chargement, service indisponible, vol d'oiseau, lieu lointain).
 
-const _orange = Color(0xFFFFB86B);
-const _line = Color(0x14FFFFFF);
+const _orange = AppColors.nightWarning;
+const _line = StudentColors.divider;
 
 TextStyle _caption() =>
     displayStyle(10, color: StudentColors.muted, weight: FontWeight.w600).copyWith(letterSpacing: 2);
@@ -639,7 +640,7 @@ class _DownCard extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.cloud_off_rounded, color: Color(0xFFC9D4EE)),
+              child: const Icon(Icons.cloud_off_rounded, color: StudentColors.mutedLight),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -1484,7 +1485,7 @@ class _PlaceSearchPanelState extends ConsumerState<PlaceSearchPanel> {
               width: 64,
               height: 64,
               decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.07), shape: BoxShape.circle),
-              child: const Icon(Icons.search_off_rounded, size: 30, color: Color(0xFFC9D4EE)),
+              child: const Icon(Icons.search_off_rounded, size: 30, color: StudentColors.mutedLight),
             ),
           ),
           const SizedBox(height: 16),
@@ -1546,7 +1547,7 @@ class _ResultRow extends StatelessWidget {
     final name = place.name;
     final at = query.isEmpty ? -1 : name.toLowerCase().indexOf(query.toLowerCase());
     final nameStyle = TextStyle(
-      color: query.isEmpty ? Colors.white : const Color(0xFFC9D4EE),
+      color: query.isEmpty ? Colors.white : StudentColors.mutedLight,
       fontWeight: FontWeight.w800,
       fontSize: 15,
     );

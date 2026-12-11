@@ -67,7 +67,7 @@ class UniBusLogo extends StatelessWidget {
               TextSpan(
                 text: 'Bus',
                 style: TextStyle(
-                  color: onDark ? const Color(0xFF8AB0FF) : AppColors.primary,
+                  color: onDark ? StudentColors.link : AppColors.primary,
                 ),
               ),
             ],

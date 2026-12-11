@@ -8,7 +8,6 @@ import '../../../models/transit.dart';
 import '../../../widgets/basemap.dart';
 import '../../../widgets/liquid_glass.dart';
 import '../../../widgets/map_widgets.dart';
-import '../../passager/student_style.dart';
 
 /// Verre liquide du chauffeur : le même que l'espace étudiant (flou,
 /// saturation, reflet, liseré lumineux), teinté bleu nuit. Opacité un peu

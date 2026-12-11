@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../core/config/env.dart';
-import '../../services/realtime_gateway.dart';
+import '../../models/service_message.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/core_providers.dart';
 import '../../widgets/carte_unibus.dart';
@@ -35,13 +35,14 @@ class _StudentWebMapScreenState extends ConsumerState<StudentWebMapScreen> {
   void initState() {
     super.initState();
     _readToken();
-    // Le jeton est renouvelé en arrière-plan (15 min) : on relit le stockage.
+    // Le jeton expire après 15 min : vérifié chaque minute et renouvelé
+    // d'avance, puis transmis à la carte (qui rouvre sa connexion).
     _tokenTimer = Timer.periodic(const Duration(minutes: 1), (_) => _readToken());
   }
 
   Future<void> _readToken() async {
     final auth = ref.read(authControllerProvider);
-    final stored = await ref.read(sessionStoreProvider).accessToken();
+    final stored = await ref.read(apiClientProvider).freshAccessToken();
     final token = stored ?? (auth is AuthSignedIn ? auth.session.accessToken : null);
     if (mounted && token != _token) setState(() => _token = token);
   }

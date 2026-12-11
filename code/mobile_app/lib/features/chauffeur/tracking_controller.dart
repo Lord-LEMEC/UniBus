@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../core/config/env.dart';
 import '../../core/network/api_exception.dart';
 import '../../models/gps_point.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/core_providers.dart';
 import '../../services/location_service.dart';
 
@@ -81,13 +82,23 @@ final trackingControllerProvider = NotifierProvider<TrackingController, Tracking
 /// Chaîne : GPS → file locale (persistée) → POST /tracking/locations.
 /// Toute position passe par la file : rien n'est perdu pendant une coupure,
 /// et l'horodatage d'origine est conservé (cahier 4.2).
+///
+/// Ordre d'envoi : la position la plus récente d'abord (c'est elle que
+/// voient les étudiants), puis l'arriéré du plus ancien au plus récent, à
+/// un rythme qui laisse passer le direct sous la limite du serveur.
 class TrackingController extends Notifier<TrackingState> {
   StreamSubscription<Position>? _positions;
   StreamSubscription<ServiceStatus>? _service;
   Timer? _retryTimer;
   Timer? _searchTimer;
   DateTime? _lastAccepted;
-  bool _flushing = false;
+
+  /// Envoi en cours, partagé : un seul à la fois.
+  Future<void>? _flushTask;
+
+  /// Heure de mesure de la dernière position transmise « en direct » : tout
+  /// point plus récent passe avant l'arriéré.
+  DateTime? _liveSentAt;
 
   LocationService get _location => ref.read(locationServiceProvider);
 
@@ -104,6 +115,16 @@ class TrackingController extends Notifier<TrackingState> {
     // n'est pas vide (même après la fin du trajet).
     _retryTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!queue.isEmpty) _flush();
+    });
+
+    // Session terminée (déconnexion, session expirée, autre compte) : le
+    // GPS s'arrête, plus aucune position n'est partagée. La file est gardée
+    // et sera renvoyée si le même chauffeur se reconnecte.
+    final signedInUser = authControllerProvider.select(
+      (a) => a is AuthSignedIn ? a.user.id : null,
+    );
+    ref.listen(signedInUser, (prev, next) {
+      if (prev != null && next != prev) unawaited(_endSession());
     });
 
     ref.onDispose(() {
@@ -190,8 +211,25 @@ class TrackingController extends Notifier<TrackingState> {
     await flushNow();
   }
 
-  /// Envoi immédiat de la file (utilisé avant de terminer un trajet).
-  Future<void> flushNow() => _flush();
+  /// Envoi immédiat de la file, avant de suspendre ou terminer. Attente
+  /// bornée : un gros arriéré (envoi espacé) ne bloque pas le chauffeur, la
+  /// suite continue en arrière-plan.
+  Future<void> flushNow({Duration maxWait = const Duration(seconds: 10)}) =>
+      _flush().timeout(maxWait, onTimeout: () {});
+
+  Future<void> _endSession() async {
+    await _stopStream();
+    _lastAccepted = null;
+    _liveSentAt = null;
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      active: false,
+      gps: GpsHealth.idle,
+      clearTrip: true,
+      clearPause: true,
+      clearError: true,
+    );
+  }
 
   Future<void> _stopStream() async {
     _searchTimer?.cancel();
@@ -245,48 +283,56 @@ class TrackingController extends Notifier<TrackingState> {
     unawaited(_flush());
   }
 
-  Future<void> _flush() async {
-    if (_flushing) return;
+  Future<void> _flush() => _flushTask ??= _drain().whenComplete(() => _flushTask = null);
+
+  Future<void> _drain() async {
     final queue = ref.read(offlineQueueProvider);
     if (queue.isEmpty) return;
     if (ref.read(onlineProvider).value == false) return;
+    // Hors session, l'envoi échouerait (401) : la file attend la reconnexion.
+    if (ref.read(authControllerProvider) is! AuthSignedIn) return;
 
-    _flushing = true;
-    try {
-      while (!queue.isEmpty) {
-        final batch = queue.peek(Env.flushBatchSize);
-        try {
-          await ref.read(driverRepositoryProvider).sendLocations(batch);
-          await queue.remove(batch);
-          if (!ref.mounted) return;
-          state = state.copyWith(
-            pending: queue.length,
-            lastSentAt: DateTime.now(),
-            sentCount: state.sentCount + batch.length,
-            clearError: true,
-          );
-        } on ApiException catch (e) {
-          if (!ref.mounted) return;
-          final rejected =
-              !e.isNetwork &&
-              e.statusCode != null &&
-              e.statusCode! >= 400 &&
-              e.statusCode! < 500 &&
-              e.statusCode != 401 &&
-              e.statusCode != 429;
-          if (rejected) {
-            // Lot refusé définitivement par le serveur (trajet clos, données
-            // invalides) : on l'écarte pour ne pas bloquer la file.
-            await queue.remove(batch);
-            state = state.copyWith(pending: queue.length, lastError: e.message);
-            continue;
-          }
-          state = state.copyWith(lastError: e.message);
-          break; // réseau : on réessaiera plus tard
+    while (!queue.isEmpty) {
+      // Le serveur range un point plus ancien que le dernier reçu dans
+      // l'historique, sans le diffuser : le direct peut passer devant.
+      final newest = queue.newest;
+      final live = _liveSentAt == null || newest.recordedAt.isAfter(_liveSentAt!);
+      final point = live ? newest : queue.oldest;
+      try {
+        await ref.read(driverRepositoryProvider).sendLocation(point);
+        await queue.remove([point]);
+        if (live) _liveSentAt = point.recordedAt;
+        if (!ref.mounted) return;
+        state = state.copyWith(
+          pending: queue.length,
+          lastSentAt: DateTime.now(),
+          sentCount: state.sentCount + 1,
+          clearError: true,
+        );
+      } on ApiException catch (e) {
+        if (!ref.mounted) return;
+        final rejected =
+            !e.isNetwork &&
+            e.statusCode != null &&
+            e.statusCode! >= 400 &&
+            e.statusCode! < 500 &&
+            e.statusCode != 401 &&
+            e.statusCode != 429;
+        if (rejected) {
+          // Point refusé définitivement (trajet clos, position trop
+          // ancienne...) : seul CE point est écarté, les autres restent.
+          await queue.remove([point]);
+          state = state.copyWith(pending: queue.length, lastError: e.message);
+          continue;
         }
+        state = state.copyWith(lastError: e.message);
+        break; // réseau, session, limite atteinte : on réessaiera plus tard
       }
-    } finally {
-      _flushing = false;
+      // Arriéré : envoi espacé pour rester sous la limite du serveur.
+      if (!live && !queue.isEmpty) {
+        await Future<void>.delayed(Env.backlogSendInterval);
+        if (!ref.mounted) return;
+      }
     }
   }
 }

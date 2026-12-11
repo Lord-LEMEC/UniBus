@@ -3,58 +3,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../core/theme/app_theme.dart';
 
-/// Identité de l'espace étudiant : « Abidjan la nuit ».
-///
-/// La carte bleu nuit est le décor de toute l'expérience ; les éléments
-/// flottent dessus en verre liquide. Accent blanc réservé à l'action
-/// principale et au temps d'attente. Titres en Unbounded.
-class StudentColors {
-  StudentColors._();
-
-  static const night = Color(0xFF050D24);
-  static const navy = Color(0xFF0B1C45);
-  static const surface = Color(0xFF0F2150);
-  static const cobalt = Color(0xFF4C83FF);
-  static const sky = Color(0xFF8FB4FF);
-
-  /// Accent : blanc pur (choix d'Elisé, à la place du jaune doré), avec
-  /// une nuance bleutée pour donner du relief aux dégradés.
-  static const accent = Colors.white;
-  static const accentDeep = Color(0xFFD6E2FF);
-  static const text = Colors.white;
-  static const muted = Color(0xFF9DB0D9);
-  static const hairline = Color(0x26FFFFFF);
-
-  /// Encre sombre, pour le texte posé sur l'accent blanc.
-  static const ink = Color(0xFF0E1B33);
-  static const live = Color(0xFF3DDC97);
-
-  /// Route des écrans de connexion : asphalte bleu nuit et liseré.
-  static const asphalt = Color(0xFF0A1636);
-  static const asphaltEdge = Color(0xFF1B3168);
-
-  /// Ciel du haut de l'écran de connexion sur téléphone.
-  static const dusk = Color(0xFF1A3A8F);
-
-  /// Palettes proposées pour la carte du profil (texte blanc lisible sur
-  /// chacune : contraste vérifié sur la teinte la plus claire).
-  static const cardPalettes = [
-    CardPalette('Cobalt', Color(0xFF2563EB), Color(0xFF1E3A8A)),
-    CardPalette('Lagune', Color(0xFF0D9488), Color(0xFF0E4F7A)),
-    CardPalette('Aurore', Color(0xFF9333EA), Color(0xFFC0267A)),
-    CardPalette('Savane', Color(0xFFC2410C), Color(0xFF7C2D12)),
-    CardPalette('Forêt', Color(0xFF15803D), Color(0xFF064E3B)),
-    CardPalette('Corail', Color(0xFFE11D48), Color(0xFF881337)),
-  ];
-}
-
-/// Dégradé nommé de la carte du profil.
-class CardPalette {
-  const CardPalette(this.name, this.from, this.to);
-  final String name;
-  final Color from;
-  final Color to;
-}
+// Les couleurs de l'espace étudiant sont centralisées dans app_theme.dart.
+export '../../core/theme/app_theme.dart' show BusLiveryColors, CardPalette, PlaceColors, StudentColors;
 
 /// Thème des écrans de connexion et d'inscription : bleu nuit, champs en
 /// verre léger posés sur la carte en verre liquide.

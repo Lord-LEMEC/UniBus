@@ -45,7 +45,13 @@ final transitRepositoryProvider = Provider<TransitRepository>((ref) => Env.demo
 final realtimeGatewayProvider = Provider<RealtimeGateway>((ref) {
   ref.watch(authControllerProvider.select(
       (a) => a is AuthSignedIn ? a.session.user.id : null));
-  final gateway = Env.demo ? DemoRealtimeGateway() : SocketRealtimeGateway();
+  final gateway = Env.demo
+      ? DemoRealtimeGateway()
+      : SocketRealtimeGateway(
+          // Jeton relu (et renouvelé si besoin) à chaque connexion.
+          token: ({bool forceRefresh = false}) =>
+              ref.read(apiClientProvider).freshAccessToken(force: forceRefresh),
+        );
   ref.onDispose(gateway.dispose);
   return gateway;
 });

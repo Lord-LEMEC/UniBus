@@ -98,10 +98,11 @@ void main() {
       'POST /tracking/locations': {'accepted': true, 'stored': true, 'isLatest': true},
     });
     final at = DateTime.utc(2026, 12, 4, 1, 51, 31);
-    await ApiDriverRepository(_dio(server)).sendLocations([
-      GpsPoint(tripId: 't1', latitude: 5.36, longitude: -3.987, recordedAt: at),
+    final repo = ApiDriverRepository(_dio(server));
+    await repo.sendLocation(GpsPoint(tripId: 't1', latitude: 5.36, longitude: -3.987, recordedAt: at));
+    await repo.sendLocation(
       GpsPoint(tripId: 't1', latitude: 5.35, longitude: -3.988, recordedAt: at.add(const Duration(seconds: 4))),
-    ]);
+    );
     expect(server.calls, ['POST /tracking/locations', 'POST /tracking/locations']);
     final first = server.bodies.first as Map;
     expect(first['tripId'], 't1');
@@ -128,6 +129,35 @@ void main() {
     expect(buses, hasLength(1));
     expect(buses.single.busNumber, 'DEMO-01');
     expect(buses.single.paused, isTrue);
+  });
+
+  test('Annonces : notifications non lues (réponse paginée), puis marquées lues', () async {
+    final server = _FakeServer({
+      'GET /notifications': {
+        'items': [
+          {
+            'id': 'n1',
+            'type': 'ANNOUNCEMENT',
+            'title': 'Rentrée',
+            'message': 'Nouveaux horaires',
+            'data': null,
+            'readAt': null,
+            'createdAt': '2026-12-04T08:00:00.000Z',
+          },
+        ],
+        'total': 1,
+        'unread': 1,
+        'page': 1,
+        'limit': 20,
+      },
+      'PATCH /notifications/n1/read': {'id': 'n1'},
+    });
+    final repo = ApiTransitRepository(_dio(server));
+    final unread = await repo.unreadNotifications();
+    await repo.markNotificationRead(unread.single.id!);
+    expect(unread.single.title, 'Rentrée');
+    expect(unread.single.isIncident, isFalse);
+    expect(server.calls, ['GET /notifications', 'PATCH /notifications/n1/read']);
   });
 
   test('Connexion : le backend attend « email »', () async {

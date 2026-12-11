@@ -16,7 +16,7 @@ import '../../models/bus_location.dart';
 import '../../models/transit.dart';
 import '../../providers/core_providers.dart';
 import '../../services/location_service.dart';
-import '../../services/realtime_gateway.dart';
+import '../../models/service_message.dart';
 import '../../widgets/basemap.dart';
 import '../../widgets/common.dart';
 import '../../widgets/liquid_glass.dart';
@@ -388,8 +388,8 @@ class _PassengerMapScreenState extends ConsumerState<PassengerMapScreen> with Ti
                       point: _me!,
                       radius: _meAccuracy!,
                       useRadiusInMeter: true,
-                      color: const Color(0xFF4C8DFF).withValues(alpha: 0.12),
-                      borderColor: const Color(0xFF4C8DFF).withValues(alpha: 0.45),
+                      color: StudentColors.userCone.withValues(alpha: 0.12),
+                      borderColor: StudentColors.userCone.withValues(alpha: 0.45),
                       borderStrokeWidth: 1,
                     ),
                   ],
@@ -494,7 +494,7 @@ class _PassengerMapScreenState extends ConsumerState<PassengerMapScreen> with Ti
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0xCC050D24), Color(0x00050D24), Color(0x00050D24), Color(0xAA050D24)],
+                  colors: [StudentColors.veil, StudentColors.veilClear, StudentColors.veilClear, StudentColors.veilLight],
                   stops: [0, 0.22, 0.7, 1],
                 ),
               ),
@@ -986,8 +986,8 @@ class LiveTag extends StatelessWidget {
         ? ('En pause', StudentColors.accent)
         : switch (bus.freshness(now)) {
             Freshness.live => ('En direct', StudentColors.live),
-            Freshness.stale => ('Non actualisée · ${formatTime(bus.recordedAt)}', const Color(0xFFFFB86B)),
-            Freshness.unavailable => ('Indisponible', const Color(0xFFFF8A8A)),
+            Freshness.stale => ('Non actualisée · ${formatTime(bus.recordedAt)}', AppColors.nightWarning),
+            Freshness.unavailable => ('Indisponible', StudentColors.errorText),
           };
     return Row(
       mainAxisSize: MainAxisSize.min,
