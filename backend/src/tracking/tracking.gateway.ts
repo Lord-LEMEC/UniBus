@@ -23,10 +23,8 @@ import { SkipThrottle } from '@nestjs/throttler';
 const MAX_SUBSCRIPTIONS = 50;
 const busRoom = (busId: string) => `bus:${busId}`;
 @SkipThrottle()
-// origin: true accepte toutes les origines : à restreindre au déploiement (domaine du portail administrateur)
-@WebSocketGateway({ cors: { origin: true, credentials: true } })
-// origin: true accepte toutes les origines : à restreindre au déploiement (domaine du portail administrateur)
-@WebSocketGateway({ cors: { origin: true, credentials: true } })
+// CORS : appliqué par CorsIoAdapter (main.ts), avec la même liste que l'API REST
+@WebSocketGateway()
 export class TrackingGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
   private readonly logger = new Logger(TrackingGateway.name);
   private readonly subscriptions: Subscription[] = [];

@@ -3,6 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { CorsIoAdapter } from './common/cors/cors-io.adapter';
+import { corsOrigins } from './common/cors/cors-origins';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -16,17 +18,14 @@ async function bootstrap() {
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
 
-  // CORS : liste d'origines séparées par des virgules. Vide = tout est accepté (développement uniquement)
-  const origins = (process.env.CORS_ORIGINS ?? '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+  // CORS : liste d'origines dans CORS_ORIGINS, partagée avec Socket.IO
   app.enableCors({
-    origin: origins.length > 0 ? origins : true,
+    origin: corsOrigins(),
     methods: 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
     allowedHeaders: ['Content-Type', 'Authorization'],
     maxAge: 600,
   });
+  app.useWebSocketAdapter(new CorsIoAdapter(app));
 
   // Documentation Swagger : désactivable avec ENABLE_DOCS=false
   if (process.env.ENABLE_DOCS !== 'false') {
@@ -36,4 +35,4 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }
-bootstrap();
+void bootstrap();
