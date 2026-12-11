@@ -1,0 +1,331 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────── Enums ─────────
+enum Role {
+  ADMIN
+  DRIVER
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum BusStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+enum RouteStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum TripStatus {
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum IncidentType {
+  BREAKDOWN
+  ACCIDENT
+  DELAY
+  TRAFFIC
+  OTHER
+}
+
+enum IncidentStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum NotificationType {
+  BUS_APPROACHING
+  DELAY
+  LINE_INTERRUPTED
+  INCIDENT
+  ANNOUNCEMENT
+  TRIP_STARTED
+}
+
+// ───────── Utilisateurs ─────────
+model User {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         Role
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  student           Student?
+  driver            Driver?
+  auditLogs         AuditLog[]
+  refreshTokens     RefreshToken[]
+  reportedIncidents Incident[]
+  notifications     Notification[]
+  deviceTokens      DeviceToken[]
+
+  @@map("users")
+}
+
+model Student {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String  @unique @map("user_id") @db.Uuid
+  studentNumber String  @unique @map("student_number")
+  phone         String?
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  favorites Favorite[]
+
+  @@map("students")
+}
+
+model Driver {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String  @unique @map("user_id") @db.Uuid
+  licenseNumber String  @unique @map("license_number")
+  phone         String?
+
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments DriverAssignment[]
+  trips       Trip[]
+  incidents   Incident[]
+
+  @@map("drivers")
+}
+
+// ───────── Réseau ─────────
+model Bus {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  registrationNumber String    @unique @map("registration_number")
+  busNumber          String    @unique @map("bus_number")
+  capacity           Int
+  status             BusStatus @default(ACTIVE)
+  description        String?
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  assignments DriverAssignment[]
+  trips       Trip[]
+  incidents   Incident[]
+
+  @@map("buses")
+}
+
+model Route {
+  id         String                                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name       String
+  startPoint String                                    @map("start_point")
+  endPoint   String                                    @map("end_point")
+  geometry   Unsupported("geometry(LineString,4326)")?
+  status     RouteStatus                               @default(ACTIVE)
+  createdAt  DateTime                                  @default(now()) @map("created_at")
+  updatedAt  DateTime                                  @updatedAt @map("updated_at")
+
+  routeStops RouteStop[]
+  trips      Trip[]
+  favorites  Favorite[]
+
+  @@index([geometry], type: Gist)
+  @@map("routes")
+}
+
+model Stop {
+  id          String                              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  location    Unsupported("geometry(Point,4326)")
+  description String?
+
+  routeStops RouteStop[]
+  favorites  Favorite[]
+
+  @@index([location], type: Gist)
+  @@map("stops")
+}
+
+model RouteStop {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  routeId   String @map("route_id") @db.Uuid
+  stopId    String @map("stop_id") @db.Uuid
+  stopOrder Int    @map("stop_order")
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  stop  Stop  @relation(fields: [stopId], references: [id], onDelete: Restrict)
+
+  @@unique([routeId, stopOrder])
+  @@unique([routeId, stopId])
+  @@map("route_stops")
+}
+
+model DriverAssignment {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  driverId  String    @map("driver_id") @db.Uuid
+  busId     String    @map("bus_id") @db.Uuid
+  startDate DateTime  @map("start_date")
+  endDate   DateTime? @map("end_date")
+
+  driver Driver @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  bus    Bus    @relation(fields: [busId], references: [id], onDelete: Restrict)
+
+  @@index([driverId])
+  @@index([busId])
+  @@map("driver_assignments")
+}
+
+// ───────── Trajets et positions ─────────
+model Trip {
+  id             String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  busId          String     @map("bus_id") @db.Uuid
+  driverId       String     @map("driver_id") @db.Uuid
+  routeId        String     @map("route_id") @db.Uuid
+  scheduledStart DateTime   @map("scheduled_start")
+  startedAt      DateTime?  @map("started_at")
+  endedAt        DateTime?  @map("ended_at")
+  status         TripStatus @default(SCHEDULED)
+
+  bus       Bus            @relation(fields: [busId], references: [id], onDelete: Restrict)
+  driver    Driver         @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  route     Route          @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  locations TripLocation[]
+  incidents Incident[]
+
+  @@index([status])
+  @@index([driverId, status])
+  @@index([busId, status])
+  @@map("trips")
+}
+
+model TripLocation {
+  id         BigInt   @id @default(autoincrement())
+  tripId     String   @map("trip_id") @db.Uuid
+  latitude   Float
+  longitude  Float
+  speed      Float?
+  heading    Float?
+  accuracy   Float?
+  recordedAt DateTime @map("recorded_at")
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, recordedAt])
+  @@map("trip_locations")
+}
+
+// ───────── Incidents, notifications, favoris, audit ─────────
+model Incident {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tripId      String?        @map("trip_id") @db.Uuid
+  driverId    String?        @map("driver_id") @db.Uuid
+  busId       String?        @map("bus_id") @db.Uuid
+  type        IncidentType
+  description String
+  latitude    Float?
+  longitude   Float?
+  status      IncidentStatus @default(NEW)
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  trip         Trip?   @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  driver       Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  bus          Bus?    @relation(fields: [busId], references: [id], onDelete: SetNull)
+  reportedById String? @map("reported_by_id") @db.Uuid
+  reportedBy   User?   @relation(fields: [reportedById], references: [id], onDelete: SetNull)
+
+  @@index([reportedById])
+  @@index([status])
+  @@map("incidents")
+}
+
+model Notification {
+  id        String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title     String
+  message   String
+  type      NotificationType
+  createdAt DateTime         @default(now()) @map("created_at")
+  userId    String?          @map("user_id") @db.Uuid
+  data      Json?
+  readAt    DateTime?        @map("read_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+model DeviceToken {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  token     String         @unique
+  platform  DevicePlatform
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
+}
+
+model Favorite {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId String  @map("student_id") @db.Uuid
+  routeId   String? @map("route_id") @db.Uuid
+  stopId    String? @map("stop_id") @db.Uuid
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  route   Route?  @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  stop    Stop?   @relation(fields: [stopId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, routeId])
+  @@unique([studentId, stopId])
+  @@map("favorites")
+}
+
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String
+  details   Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}

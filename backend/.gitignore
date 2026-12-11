@@ -1,0 +1,16 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Secrets : ne jamais commiter
+.env
+.env.*
+!.env.example
+
+# Divers
+.DS_Store
+*.log
+/src/generated
+*firebase-adminsdk*.json
+serviceAccount*.json
