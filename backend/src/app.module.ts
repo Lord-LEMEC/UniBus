@@ -17,6 +17,7 @@ import { AssignmentsModule } from './assignments/assignments.module';
 import { AdminModule } from './admin/admin.module';
 import { IncidentsModule } from './incidents/incidents.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { TripAlertsModule } from './trip-alerts/trip-alerts.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -35,6 +36,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     AdminModule,
     IncidentsModule,
     NotificationsModule,
+    TripAlertsModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

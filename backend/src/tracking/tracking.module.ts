@@ -9,6 +9,6 @@ import { TrackingService } from './tracking.service';
   imports: [JwtModule.register({})],
   controllers: [TrackingController],
   providers: [TrackingService, PositionStore, TrackingGateway],
-  exports: [TrackingService],
+  exports: [TrackingService, PositionStore],
 })
 export class TrackingModule {}

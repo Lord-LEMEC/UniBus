@@ -26,6 +26,8 @@ export interface TripStatusEvent {
   startedAt: string | null;
   endedAt: string | null;
   at: string;
+  /** Transition qui a produit l'événement (TRIP_STARTED, TRIP_RESUMED, TRIP_CANCELLED…) */
+  action: string;
 }
 
 export interface IncidentEvent {

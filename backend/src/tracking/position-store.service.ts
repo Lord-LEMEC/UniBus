@@ -60,7 +60,22 @@ this.redis.on('ready', () => {
     this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
   }
 
-    async del(key: string): Promise<void> {
+  /** Pose la clé seulement si elle n'existe pas (SET NX) : renvoie true pour le premier appelant uniquement. */
+  async setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    if (this.redis) {
+      try {
+        return (await this.redis.set(key, value, 'EX', ttlSeconds, 'NX')) === 'OK';
+      } catch {
+        // repli sur la mémoire
+      }
+    }
+    const entry = this.memory.get(key);
+    if (entry && entry.expiresAt >= Date.now()) return false;
+    this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+    return true;
+  }
+
+  async del(key: string): Promise<void> {
     this.memory.delete(key);
     if (this.redis) {
       try {

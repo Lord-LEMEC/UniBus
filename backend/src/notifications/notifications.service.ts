@@ -5,7 +5,13 @@ import { ListNotificationsQuery } from './dto/list-notifications.query';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { PushService, type PushMessage } from './push.service';
 
-export type NotificationTypeName = 'BUS_APPROACHING' | 'DELAY' | 'LINE_INTERRUPTED' | 'INCIDENT' | 'ANNOUNCEMENT';
+export type NotificationTypeName =
+  | 'BUS_APPROACHING'
+  | 'DELAY'
+  | 'LINE_INTERRUPTED'
+  | 'INCIDENT'
+  | 'ANNOUNCEMENT'
+  | 'TRIP_STARTED';
 
 export interface NotifyInput {
   type: NotificationTypeName;

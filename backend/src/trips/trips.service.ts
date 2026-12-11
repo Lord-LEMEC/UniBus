@@ -156,6 +156,7 @@ export class TripsService {
       startedAt: trip.startedAt?.toISOString() ?? null,
       endedAt: trip.endedAt?.toISOString() ?? null,
       at: new Date().toISOString(),
+      action,
     });
     return trip;
   }

@@ -59,6 +59,7 @@ enum NotificationType {
   LINE_INTERRUPTED
   INCIDENT
   ANNOUNCEMENT
+  TRIP_STARTED
 }
 
 // ───────── Utilisateurs ─────────
