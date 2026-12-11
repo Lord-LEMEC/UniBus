@@ -5,7 +5,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../providers/core_providers.dart';
 import '../../../widgets/common.dart';
 import '../tracking_controller.dart';
-import '../../passager/student_style.dart';
 import 'driver_glass.dart';
 
 /// État du GPS, du réseau et de l'envoi (cahier 4.2 : tableau de bord).

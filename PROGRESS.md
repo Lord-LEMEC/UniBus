@@ -79,6 +79,12 @@ démo sans backend. Reste à le brancher sur le vrai backend NestJS et à valide
       zoom au-dessus de la barre d'onglets, aucune erreur console.
 - [x] 2026-12-05 · Démo republiée sur https://unibus-pink.vercel.app avec la carte Mapbox
       (vérifiée en ligne : 8 cars, 7 en circulation)
+- [x] 2026-12-11 · **Relecture + correctifs de fiabilité (D-38)** : socket qui se
+      reconnecte avec un jeton neuf, pas de déconnexion sur panne serveur, GPS arrêté à la
+      déconnexion, file hors ligne point par point (direct en premier), fraîcheur selon
+      l'horloge du serveur, annonces via `GET /notifications`, couleurs centralisées.
+      61 tests verts (13 nouveaux dans `test/robustness_test.dart`).
+- [ ] Valider sur téléphone : carte étudiante ouverte plus de 15 min, les cars restent en direct
 - [ ] Demander au membre 1 d'ajouter `https://unibus-pink.vercel.app` à `CORS_ORIGINS`
       (sinon la carte en mode réel ne reçoit pas les données)
 - (l'APK n'a pas encore été installée ni essayée sur un téléphone)

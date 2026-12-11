@@ -7,6 +7,7 @@ import '../../core/utils/geo.dart';
 import '../../models/bus_location.dart';
 import '../../models/gps_point.dart';
 import '../../models/incident.dart';
+import '../../models/service_message.dart';
 import '../../models/transit.dart';
 import '../../models/trip.dart';
 import '../../models/user.dart';
@@ -162,9 +163,9 @@ class DemoDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<void> sendLocations(List<GpsPoint> points) async {
+  Future<void> sendLocation(GpsPoint point) async {
     await Future.delayed(const Duration(milliseconds: 150));
-    received.addAll(points);
+    received.add(point);
   }
 
   @override
@@ -194,6 +195,25 @@ class DemoTransitRepository implements TransitRepository {
 
   @override
   Future<void> reportProblem(String message) => _latency();
+
+  bool _announced = false;
+
+  /// Une annonce fictive, une seule fois, pour montrer la carte d'annonce.
+  @override
+  Future<List<ServiceMessage>> unreadNotifications() async {
+    await _latency();
+    if (_announced) return const [];
+    _announced = true;
+    return const [
+      ServiceMessage(
+        title: 'Annonce (fictive)',
+        message: "Exemple d'annonce administrative en mode démonstration.",
+      ),
+    ];
+  }
+
+  @override
+  Future<void> markNotificationRead(String id) async {}
 }
 
 /// Simule la diffusion Socket.IO : 2 bus fictifs qui roulent, 1 bus dont la
@@ -241,7 +261,6 @@ class DemoRealtimeGateway implements RealtimeGateway {
 
   final _locations = StreamController<BusLocation>.broadcast();
   final _connection = StreamController<bool>.broadcast();
-  final _messages = StreamController<ServiceMessage>.broadcast();
   Timer? _timer;
   bool _connected = false;
 
@@ -250,28 +269,18 @@ class DemoRealtimeGateway implements RealtimeGateway {
   @override
   Stream<TripStatusEvent> get tripStatuses => const Stream.empty();
   @override
-  Stream<ServiceMessage> get messages => _messages.stream;
-  @override
   Stream<bool> get connection => _connection.stream;
   @override
   bool get isConnected => _connected;
 
   @override
-  void connect(String? accessToken) {
+  void connect() {
     if (_timer != null) return;
     _connected = true;
     _connection.add(true);
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
       for (final b in snapshot().take(2)) {
         _locations.add(b);
-      }
-    });
-    Future.delayed(const Duration(seconds: 6), () {
-      if (!_messages.isClosed) {
-        _messages.add(const ServiceMessage(
-          title: 'Annonce (fictive)',
-          message: 'Exemple d\'annonce administrative en mode démonstration.',
-        ));
       }
     });
   }
@@ -286,6 +295,5 @@ class DemoRealtimeGateway implements RealtimeGateway {
     _timer?.cancel();
     _locations.close();
     _connection.close();
-    _messages.close();
   }
 }

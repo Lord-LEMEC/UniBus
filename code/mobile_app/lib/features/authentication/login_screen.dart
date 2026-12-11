@@ -9,7 +9,6 @@ import '../../core/theme/app_theme.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/demo/demo_backend.dart';
 import '../../widgets/common.dart';
-import '../passager/student_style.dart';
 import 'road_stage.dart';
 
 /// Connexion commune : l'espace affiché dépend du rôle (cahier 3.2).

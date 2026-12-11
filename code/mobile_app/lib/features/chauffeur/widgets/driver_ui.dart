@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
-import '../../passager/student_style.dart';
 
 /// Petits composants de l'espace chauffeur (maquette Claude Design, lot 03) :
 /// confirmation, bandeaux d'alerte, barre d'état du trajet, mesures.

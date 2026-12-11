@@ -5,6 +5,7 @@ import '../core/network/api_exception.dart';
 import '../models/bus_location.dart';
 import '../models/gps_point.dart';
 import '../models/incident.dart';
+import '../models/service_message.dart';
 import '../models/transit.dart';
 import '../models/trip.dart';
 import '../models/user.dart';
@@ -33,9 +34,9 @@ abstract interface class DriverRepository {
   Future<DriverAssignment?> myAssignment();
   Future<Trip> changeTripState(String tripId, TripAction action);
 
-  /// Envoi par lot : sert à la fois au direct (1 point) et au renvoi de la
-  /// file hors ligne (jusqu'à Env.flushBatchSize points).
-  Future<void> sendLocations(List<GpsPoint> points);
+  /// Envoi d'une position (direct ou renvoi de la file hors ligne). Point
+  /// par point : un point refusé n'entraîne jamais la perte des autres.
+  Future<void> sendLocation(GpsPoint point);
   Future<void> reportIncident(IncidentDraft draft);
 }
 
@@ -48,6 +49,10 @@ abstract interface class TransitRepository {
   /// bus (événement `bus:subscribe` { busId }).
   Future<List<String>> busIds();
   Future<void> reportProblem(String message);
+
+  /// Notifications non lues de l'utilisateur (annonces, incidents...).
+  Future<List<ServiceMessage>> unreadNotifications();
+  Future<void> markNotificationRead(String id);
 }
 
 // ---------------------------------------------------------------------------
@@ -164,14 +169,11 @@ class ApiDriverRepository implements DriverRepository {
         return Trip.fromJson(res.data!);
       });
 
-  /// Le backend reçoit une position par appel (POST /tracking/locations) ;
-  /// un lot hors ligne est donc renvoyé point par point, dans l'ordre. Le
-  /// serveur ignore les doublons, un lot interrompu peut être rejoué.
+  /// Une position par appel (POST /tracking/locations). Le serveur ignore
+  /// les doublons : un point renvoyé deux fois est sans effet.
   @override
-  Future<void> sendLocations(List<GpsPoint> points) => _guard(() async {
-        for (final p in points) {
-          await _dio.post<void>('/tracking/locations', data: p.toJson());
-        }
+  Future<void> sendLocation(GpsPoint point) => _guard(() async {
+        await _dio.post<void>('/tracking/locations', data: point.toJson());
       });
 
   @override
@@ -246,6 +248,23 @@ class ApiTransitRepository implements TransitRepository {
           '/incidents',
           data: {'type': 'OTHER', 'description': message},
         );
+      });
+
+  /// Les annonces de l'administration et les alertes de ligne sont
+  /// enregistrées par le serveur pour chaque destinataire (et envoyées en
+  /// notification push) : elles ne passent pas par la socket.
+  @override
+  Future<List<ServiceMessage>> unreadNotifications() => _guard(() async {
+        final res = await _dio.get<dynamic>(
+          '/notifications',
+          queryParameters: {'unreadOnly': true, 'limit': 20},
+        );
+        return _items(res.data).map(ServiceMessage.fromJson).toList();
+      });
+
+  @override
+  Future<void> markNotificationRead(String id) => _guard(() async {
+        await _dio.patch<void>('/notifications/$id/read');
       });
 
   /// Accepte une liste brute ou une réponse paginée { items: [...] }.

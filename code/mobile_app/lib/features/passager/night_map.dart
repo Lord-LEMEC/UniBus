@@ -6,7 +6,7 @@ import '../../core/config/env.dart';
 import '../../models/bus_location.dart';
 import '../../widgets/liquid_glass.dart';
 import 'bus_3d.dart';
-import 'student_style.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Carte nocturne de l'espace étudiant : une vraie carte complète (pays,
 /// villes, communes, quartiers, rues, lieux : écoles, pharmacies, marchés,
@@ -43,7 +43,7 @@ Widget nightAttribution() => const Align(
   alignment: Alignment.bottomLeft,
   child: Padding(
     padding: EdgeInsets.fromLTRB(10, 0, 0, 4),
-    child: Text("© les contributeurs d'OpenStreetMap", style: TextStyle(color: Color(0x99A9C1FF), fontSize: 9.5)),
+    child: Text("© les contributeurs d'OpenStreetMap", style: TextStyle(color: StudentColors.attribution, fontSize: 9.5)),
   ),
 );
 
@@ -89,7 +89,7 @@ class TopViewBusMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final live = freshness == Freshness.live && !paused;
-    final body = live ? color : const Color(0xFF5B6B8C);
+    final body = live ? color : StudentColors.busIdle;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -150,15 +150,15 @@ class _Bubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const orange = Color(0xFFFFB86B);
+    const orange = AppColors.nightWarning;
     final dark = stale;
     return Container(
       padding: EdgeInsets.fromLTRB(lineNumber == null ? 9 : 4, 3, 9, 3),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xE6101A33) : Colors.white,
+        color: dark ? StudentColors.mapLabel : Colors.white,
         borderRadius: BorderRadius.circular(999),
         border: dark ? Border.all(color: orange.withValues(alpha: 0.7), width: 1.2) : null,
-        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 10)],
+        boxShadow: const [BoxShadow(color: StudentColors.shadow, blurRadius: 10)],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -220,7 +220,7 @@ class _PulsingMeState extends State<PulsingMe> with SingleTickerProviderStateMix
           height: 14 + 30 * _c.value,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF6EA8FF).withValues(alpha: 0.45 * (1 - _c.value)),
+            color: StudentColors.userDot.withValues(alpha: 0.45 * (1 - _c.value)),
           ),
         ),
         Container(
@@ -228,7 +228,7 @@ class _PulsingMeState extends State<PulsingMe> with SingleTickerProviderStateMix
           height: 16,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF6EA8FF),
+            color: StudentColors.userDot,
             border: Border.all(color: Colors.white, width: 3),
           ),
         ),

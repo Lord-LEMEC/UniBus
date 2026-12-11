@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../services/realtime_gateway.dart';
+import '../../models/service_message.dart';
 import '../../widgets/common.dart';
 import '../../widgets/liquid_glass.dart';
 import 'lines_screen.dart';

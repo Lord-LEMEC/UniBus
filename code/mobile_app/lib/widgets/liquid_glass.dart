@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
+
 /// Verre liquide : ce qui est derrière est flouté ET plus saturé (la couleur
 /// « transpire » à travers le verre), avec un reflet en haut et un liseré
 /// lumineux plus intense sur le bord éclairé.
@@ -15,7 +17,7 @@ class LiquidGlass extends StatelessWidget {
     this.radius = 26,
     this.padding = EdgeInsets.zero,
     this.blur = 22,
-    this.tint = const Color(0xFF0B1A3F),
+    this.tint = StudentColors.glassTint,
     this.tintOpacity = 0.38,
     this.shadow = true,
   });
@@ -46,7 +48,7 @@ class LiquidGlass extends StatelessWidget {
         borderRadius: r,
         boxShadow: shadow
             ? const [
-                BoxShadow(color: Color(0x66000614), blurRadius: 30, offset: Offset(0, 14)),
+                BoxShadow(color: StudentColors.glassShadow, blurRadius: 30, offset: Offset(0, 14)),
               ]
             : null,
       ),

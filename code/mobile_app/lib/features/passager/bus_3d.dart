@@ -345,7 +345,7 @@ enum _Tex { right, left, front, rear }
 // Dimensions du vrai car (mètres).
 const _len = 12.5, _wid = 2.55, _hgt = 3.6, _floor = 0.26;
 
-const _cream = Color(0xFFD9D2C2);
+const _cream = BusLiveryColors.cream;
 
 _V3 _sub(_V3 a, _V3 b) => (a.$1 - b.$1, a.$2 - b.$2, a.$3 - b.$3);
 _V3 _cross(_V3 a, _V3 b) => (a.$2 * b.$3 - a.$3 * b.$2, a.$3 * b.$1 - a.$1 * b.$3, a.$1 * b.$2 - a.$2 * b.$1);
@@ -575,7 +575,7 @@ class _BusModel {
     body.addAll(parts.values);
 
     // Toit : plat au centre, raccordé par le bord arrondi ci-dessus.
-    final roof = _Part(color: const Color(0xFFDCD5C6), shine: 0.18, gloss: 22, rim: 0.5);
+    final roof = _Part(color: BusLiveryColors.roof, shine: 0.18, gloss: 22, rim: 0.5);
     final top = rings.last;
     final cx = top.fold(0.0, (s, p) => s + p.$1) / n;
     final c = roof.add((cx, 0, _hgt), (0, 0, 1));
@@ -588,7 +588,7 @@ class _BusModel {
 
   void _buildRoofTop(bool hi) {
     // Trappes de toit, légèrement en creux (teinte plus sombre).
-    final hatches = _Part(color: const Color(0xFFB9B3A6), shine: 0.2, gloss: 12, rim: 0);
+    final hatches = _Part(color: BusLiveryColors.hatches, shine: 0.2, gloss: 12, rim: 0);
     for (final hx in [-4.6, 3.0]) {
       const z = _hgt + 0.004;
       hatches.quad(
@@ -601,7 +601,7 @@ class _BusModel {
     roofTop.add(hatches);
 
     // Climatiseur : bloc arrondi au centre du toit.
-    final ac = _Part(color: const Color(0xFFE6E2D8), shine: 0.3, gloss: 30, rim: 0.4);
+    final ac = _Part(color: BusLiveryColors.airCon, shine: 0.3, gloss: 30, rim: 0.4);
     final levels = [(_hgt - 0.01, 0.0), (_hgt + 0.17, 0.0), (_hgt + 0.23, 0.04), (_hgt + 0.25, 0.1)];
     final rings = <List<_V3>>[];
     for (final (z, ins) in levels) {
@@ -647,7 +647,7 @@ class _BusModel {
         final cxPx = side < 0 ? (frontAxle ? 1117.0 : 385.0) : (frontAxle ? 283.0 : 1015.0);
         final x = side < 0 ? -_len / 2 + cxPx / 1400 * _len : _len / 2 - cxPx / 1400 * _len;
         final yOut = side * (_wid / 2 + 0.012), yIn = side * (_wid / 2 - 0.2);
-        final tread = _Part(color: const Color(0xFF1A1C21), shine: 0.25, gloss: 10, rim: 0.2);
+        final tread = _Part(color: BusLiveryColors.tyre, shine: 0.25, gloss: 10, rim: 0.2);
         final disk = _Part(tex: tex, shine: 0.7, gloss: 40, rim: 0.3);
         final outer = <int>[], inner = <int>[], face = <int>[];
         final center = disk.add((x, yOut, z0), (0, side, 0), cxPx / 1400, cyPx / 400);
@@ -673,7 +673,7 @@ class _BusModel {
 
   void _buildMirrors() {
     for (final s in [-1.0, 1.0]) {
-      final head = _Part(color: const Color(0xFF111419), shine: 0.8, gloss: 40, rim: 0.8);
+      final head = _Part(color: BusLiveryColors.headlight, shine: 0.8, gloss: 40, rim: 0.8);
       const cx = _len / 2 + 0.42, cz = 2.3, dx = 0.06, dy = 0.17, dz = 0.3;
       final cy = s * (_wid / 2 + 0.16);
       final faces = <(_V3, List<_V3>)>[
@@ -981,7 +981,7 @@ class _CarPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeWidth = math.max(1.4, 0.075 * _s)
-          ..color = dim ? const Color(0xFF3A404C) : const Color(0xFF15181E),
+          ..color = dim ? BusLiveryColors.windowDim : BusLiveryColors.window,
       );
       _draw(canvas, m.head, null);
     }
@@ -1047,8 +1047,8 @@ class _CarPainter extends CustomPainter {
     }
 
     for (final y in [-1.0, 1.0]) {
-      glow((_len / 2 + 0.02, y, 0.82), (1, 0, 0), const Color(0xFFFFF4E0), 0.55, 0.75);
-      glow((-_len / 2 - 0.02, y * 1.12, 1.02), (-1, 0, 0), const Color(0xFFFF2A2A), 0.42, 0.55);
+      glow((_len / 2 + 0.02, y, 0.82), (1, 0, 0), BusLiveryColors.headlightGlow, 0.55, 0.75);
+      glow((-_len / 2 - 0.02, y * 1.12, 1.02), (-1, 0, 0), BusLiveryColors.taillight, 0.42, 0.55);
     }
   }
 
@@ -1066,7 +1066,7 @@ class _CarPainter extends CustomPainter {
     canvas.drawPath(
       Path()..addPolygon(pts, true),
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.65)
+        ..color = StudentColors.shade.withValues(alpha: 0.65)
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, math.max(2, 0.35 * _s)),
     );
   }

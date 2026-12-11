@@ -369,7 +369,7 @@ class _ArrivalCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const orange = Color(0xFFFFB86B);
+    const orange = AppColors.nightWarning;
     final bus = car.bus;
 
     Widget tag(String text, Color color, {IconData? icon}) => Container(
@@ -509,7 +509,7 @@ class _ArrivalCard extends ConsumerWidget {
           ],
         );
       case _CarState.noBus:
-        header.add(tag('Aucun car en service', const Color(0xFFFF7A7A)));
+        header.add(tag('Aucun car en service', AppColors.nightDanger));
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -688,7 +688,7 @@ class _LineCard extends StatelessWidget {
         onTap: () => context.push('/passager/ligne/${route.id}'),
         child: LiquidGlass(
           radius: 30,
-          tint: Color.lerp(const Color(0xFF0B1A3F), color, 0.25)!,
+          tint: Color.lerp(StudentColors.glassTint, color, 0.25)!,
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -839,7 +839,7 @@ class CityBackdrop extends ConsumerWidget {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xF2050D24), Color(0x99050D24), Color(0xF7050D24)],
+                colors: [StudentColors.veilStrong, StudentColors.veilMedium, StudentColors.veilDense],
                 stops: [0, 0.4, 0.8],
               ),
             ),

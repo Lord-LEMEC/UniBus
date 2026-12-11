@@ -137,7 +137,7 @@ class _GrainPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rnd = math.Random(7); // graine fixe : grain stable, pas de scintillement
     final light = Paint()..color = Colors.white.withValues(alpha: opacity);
-    final dark = Paint()..color = Colors.black.withValues(alpha: opacity * 1.6);
+    final dark = Paint()..color = StudentColors.shade.withValues(alpha: opacity * 1.6);
     final count = (size.width * size.height / 90).clamp(0, 9000).toInt();
     final pts = <Offset>[];
     final pts2 = <Offset>[];

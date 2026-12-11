@@ -7,7 +7,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../models/incident.dart';
 import '../../../widgets/common.dart';
-import '../../passager/student_style.dart';
 import '../driver_controller.dart';
 
 Future<void> showIncidentSheet(BuildContext context) => showModalBottomSheet<void>(

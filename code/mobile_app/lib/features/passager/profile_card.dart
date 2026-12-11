@@ -382,7 +382,7 @@ class _Segmented extends StatelessWidget {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        color: Colors.black.withValues(alpha: 0.22),
+        color: StudentColors.shade.withValues(alpha: 0.22),
         border: Border.all(color: StudentColors.hairline),
       ),
       child: LayoutBuilder(
@@ -405,7 +405,7 @@ class _Segmented extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(10),
-                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+                    boxShadow: const [BoxShadow(color: StudentColors.shadowSoft, blurRadius: 8, offset: Offset(0, 2))],
                   ),
                 ),
               ),

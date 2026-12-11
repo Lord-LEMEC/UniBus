@@ -27,6 +27,7 @@ class BusLocation {
     this.speed,
     this.heading,
     this.paused = false,
+    this.heardAt,
   });
 
   final String busId;
@@ -38,12 +39,20 @@ class BusLocation {
   /// km/h
   final double? speed;
   final double? heading;
+  /// Heure de la mesure, selon l'horloge du téléphone du CHAUFFEUR :
+  /// sert à l'affichage et à l'ordre des points, jamais à la fraîcheur.
   final DateTime recordedAt;
+
+  /// Moment où le serveur a reçu la position, ramené sur l'horloge de CE
+  /// téléphone (maintenant − `ageSeconds` calculé par le serveur). Les
+  /// horloges des deux téléphones peuvent différer : seule cette valeur
+  /// décide si la position est « en direct » (cahier 6.4).
+  final DateTime? heardAt;
 
   /// Trajet suspendu par le chauffeur (événement trip:status).
   final bool paused;
 
-  Freshness freshness([DateTime? now]) => freshnessOf(recordedAt, now: now);
+  Freshness freshness([DateTime? now]) => freshnessOf(heardAt ?? recordedAt, now: now);
 
   BusLocation withBusNumber(String? number) => BusLocation(
         busId: busId,
@@ -55,6 +64,7 @@ class BusLocation {
         heading: heading,
         recordedAt: recordedAt,
         paused: paused,
+        heardAt: heardAt,
       );
 
   BusLocation copyWith({bool? paused}) => BusLocation(
@@ -67,9 +77,11 @@ class BusLocation {
         heading: heading,
         recordedAt: recordedAt,
         paused: paused ?? this.paused,
+        heardAt: heardAt,
       );
 
-  factory BusLocation.fromJson(Map<String, dynamic> json) => BusLocation(
+  /// [now] : heure de réception du message (tests).
+  factory BusLocation.fromJson(Map<String, dynamic> json, {DateTime? now}) => BusLocation(
         busId: json['busId'].toString(),
         tripId: json['tripId'].toString(),
         routeId: json['routeId'].toString(),
@@ -82,5 +94,9 @@ class BusLocation {
         heading: (json['heading'] as num?)?.toDouble(),
         recordedAt: DateTime.parse(json['recordedAt'] as String).toLocal(),
         paused: json['tripStatus'] == 'PAUSED',
+        heardAt: switch (json['ageSeconds']) {
+          final num age => (now ?? DateTime.now()).subtract(Duration(milliseconds: (age * 1000).round())),
+          _ => null,
+        },
       );
 }

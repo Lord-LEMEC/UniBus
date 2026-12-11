@@ -510,3 +510,30 @@ deux cartes différentes selon la plateforme.
 - Jeton étudiant relu dans le stockage de session chaque minute (renouvellement 15 min).
 - Le kit dans le dépôt garde le placeholder ; le token est injecté au build par
   `--dart-define-from-file=mapbox.local.json` (gitignoré).
+
+
+## D-38 · Fiabilité du temps réel et du suivi GPS (2026-12-11, fait)
+**Contexte** : relecture du code mobile confrontée au backend réel (`backend/src`).
+Plusieurs défauts invisibles en démo, visibles en conditions réelles.
+**Choix** :
+- **Socket : jeton relu à chaque connexion** (`setAuthFn`). Le serveur coupe la socket à
+  l'expiration du jeton (15 min, `auth:expired`), et la bibliothèque ne se reconnecte pas
+  seule après un refus : reconnexion manuelle avec un jeton renouvelé, délai croissant
+  (1 s → 60 s). `enableForceNew()` : pas de socket d'un ancien compte réutilisée.
+  Le jeton est renouvelé d'avance s'il expire dans moins d'une minute (`exp` du JWT).
+- **Un seul renouvellement à la fois** (`ApiClient.refreshSession`, partagé par l'API REST,
+  la socket et la carte web). Seul un refus du serveur (400/401/403 sur `/auth/refresh`)
+  termine la session : une panne ou un 5xx ne déconnecte plus.
+- **Déconnexion = GPS arrêté** : le suivi écoute la session ; la file reste en mémoire.
+- **File hors ligne envoyée point par point** : un point refusé (trop ancien, trajet clos)
+  n'emporte plus les 49 autres. La position la plus récente passe en premier (le serveur
+  range les plus anciennes dans l'historique sans les diffuser), puis l'arriéré à
+  ~100 points/min (limite serveur : 120/min). File vidée AVANT la pause (attente ≤ 10 s).
+- **Fraîcheur calculée avec `ageSeconds` du serveur**, pas avec l'horloge du téléphone du
+  chauffeur : une horloge décalée ne fait plus passer une position ancienne « en direct ».
+- **Annonces lues sur `GET /notifications`** (toutes les 60 s, puis marquées lues) : le
+  serveur ne diffuse ni `service:announcement` ni `incident:created` aux étudiants.
+- **Couleurs** : `StudentColors` (et palettes lieux / car 3D) déplacées dans
+  `app_theme.dart` ; plus aucune couleur en dur ailleurs. `student_style.dart` les ré-exporte.
+**Non vérifié** : reconnexion socket contre le vrai serveur (pas de test automatisé possible
+sans serveur Socket.IO) ; à valider sur téléphone en laissant la carte ouverte plus de 15 min.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
@@ -26,23 +27,19 @@ class TripStatusEvent {
       );
 }
 
-/// Message destiné à l'utilisateur (annonce ou incident).
-class ServiceMessage {
-  const ServiceMessage({required this.title, required this.message, this.isIncident = false});
-  final String title;
-  final String message;
-  final bool isIncident;
-}
+/// Fournit le jeton d'accès de la connexion temps réel. [forceRefresh] :
+/// le serveur a refusé ou expiré le jeton précédent, il faut en obtenir un
+/// neuf. Null si la session est finie.
+typedef AccessTokenProvider = Future<String?> Function({bool forceRefresh});
 
 /// Passerelle temps réel (cahier 6.3). L'application étudiante ne fait
 /// QUE s'abonner : elle ne publie jamais de position.
 abstract interface class RealtimeGateway {
   Stream<BusLocation> get locations;
   Stream<TripStatusEvent> get tripStatuses;
-  Stream<ServiceMessage> get messages;
   Stream<bool> get connection;
   bool get isConnected;
-  void connect(String? accessToken);
+  void connect();
   /// Abonnement bus par bus : le backend attend `bus:subscribe` { busId }.
   void subscribeBuses(List<String> busIds);
   void unsubscribeBuses(List<String> busIds);
@@ -50,12 +47,22 @@ abstract interface class RealtimeGateway {
 }
 
 class SocketRealtimeGateway implements RealtimeGateway {
+  SocketRealtimeGateway({required AccessTokenProvider token})
+      // ignore: prefer_initializing_formals
+      : _token = token;
+
+  final AccessTokenProvider _token;
   io.Socket? _socket;
   final _subscribed = <String>{};
 
+  /// Le prochain jeton doit être renouvelé (refus ou expiration côté serveur).
+  bool _forceRefresh = false;
+  Timer? _reconnectTimer;
+  int _attempts = 0;
+  bool _disposed = false;
+
   final _locations = StreamController<BusLocation>.broadcast();
   final _statuses = StreamController<TripStatusEvent>.broadcast();
-  final _messages = StreamController<ServiceMessage>.broadcast();
   final _connection = StreamController<bool>.broadcast();
 
   @override
@@ -63,34 +70,59 @@ class SocketRealtimeGateway implements RealtimeGateway {
   @override
   Stream<TripStatusEvent> get tripStatuses => _statuses.stream;
   @override
-  Stream<ServiceMessage> get messages => _messages.stream;
-  @override
   Stream<bool> get connection => _connection.stream;
   @override
   bool get isConnected => _socket?.connected ?? false;
 
   @override
-  void connect(String? accessToken) {
-    if (_socket != null) return; // une seule connexion (cahier 12)
+  void connect() {
+    if (_socket != null || _disposed) return; // une seule connexion (cahier 12)
     final socket = io.io(
       Env.socketUrl,
       io.OptionBuilder()
           .setTransports(['websocket'])
-          .setAuth({'token': accessToken})
+          // Le jeton est relu à CHAQUE poignée de main : une reconnexion
+          // repart toujours avec un jeton valable (il expire après 15 min).
+          .setAuthFn(_authenticate)
           .enableReconnection()
           .disableAutoConnect()
+          // Pas de réutilisation du cache de la bibliothèque : un autre
+          // compte sur le même téléphone aurait l'ancienne socket.
+          .enableForceNew()
           .build(),
     );
 
     socket.onConnect((_) {
+      _attempts = 0;
       _connection.add(true);
       // Après une reconnexion, les abonnements doivent être rejoués.
       for (final id in _subscribed) {
         socket.emit('bus:subscribe', {'busId': id});
       }
     });
-    socket.onDisconnect((_) => _connection.add(false));
-    socket.onConnectError((_) => _connection.add(false));
+
+    // Le serveur prévient puis coupe la connexion à l'expiration du jeton.
+    socket.on('auth:expired', (_) => _forceRefresh = true);
+
+    socket.onDisconnect((reason) {
+      _connection.add(false);
+      // Coupure décidée par le serveur : la bibliothèque ne se reconnecte
+      // pas d'elle-même, on relance avec un jeton neuf.
+      if (reason == 'io server disconnect') {
+        _forceRefresh = true;
+        _scheduleReconnect();
+      }
+    });
+
+    socket.onConnectError((_) {
+      _connection.add(false);
+      // Socket inactive = connexion refusée par le serveur (jeton invalide
+      // ou expiré). Sinon, c'est le réseau : la bibliothèque réessaie seule.
+      if (!socket.active) {
+        _forceRefresh = true;
+        _scheduleReconnect();
+      }
+    });
 
     socket.on('bus:location', (data) {
       if (data is Map) {
@@ -104,25 +136,34 @@ class SocketRealtimeGateway implements RealtimeGateway {
         _statuses.add(TripStatusEvent.fromJson(Map<String, dynamic>.from(data)));
       }
     });
-    socket.on('service:announcement', (data) {
-      if (data is Map) {
-        _messages.add(ServiceMessage(
-          title: (data['title'] ?? 'Annonce') as String,
-          message: (data['message'] ?? '') as String,
-        ));
-      }
-    });
-    socket.on('incident:created', (data) {
-      if (data is Map) {
-        _messages.add(ServiceMessage(
-          title: 'Incident signalé',
-          message: (data['publicMessage'] ?? data['type'] ?? '').toString(),
-          isIncident: true,
-        ));
-      }
-    });
 
     _socket = socket..connect();
+  }
+
+  void _authenticate(void Function(Map auth) send) {
+    final force = _forceRefresh;
+    _forceRefresh = false;
+    _token(forceRefresh: force).then(
+      (token) {
+        if (!_disposed) send({'token': token});
+      },
+      onError: (Object _) {
+        if (!_disposed) send({'token': null});
+      },
+    );
+  }
+
+  /// Reconnexion manuelle, espacée progressivement (1 s, 2 s, 4 s... 60 s).
+  void _scheduleReconnect() {
+    if (_disposed) return;
+    _reconnectTimer?.cancel();
+    final delay = Duration(seconds: min(60, 1 << min(_attempts, 6)));
+    _attempts++;
+    _reconnectTimer = Timer(delay, () {
+      final socket = _socket;
+      if (_disposed || socket == null || socket.connected) return;
+      socket.connect();
+    });
   }
 
   @override
@@ -145,11 +186,12 @@ class SocketRealtimeGateway implements RealtimeGateway {
 
   @override
   void dispose() {
+    _disposed = true;
+    _reconnectTimer?.cancel();
     _socket?.dispose();
     _socket = null;
     _locations.close();
     _statuses.close();
-    _messages.close();
     _connection.close();
   }
 }

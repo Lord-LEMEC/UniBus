@@ -62,6 +62,11 @@ class Env {
   /// File locale hors ligne : nombre maximum de positions conservées.
   static const int offlineQueueLimit = 1000;
 
-  /// Taille d'un lot de positions renvoyées à la reconnexion.
-  static const int flushBatchSize = 50;
+  /// Rythme de renvoi de l'arriéré hors ligne : ~100 points/min, ce qui
+  /// laisse de la place aux positions en direct sous la limite du serveur
+  /// (120 envois/min par chauffeur).
+  static const Duration backlogSendInterval = Duration(milliseconds: 600);
+
+  /// Fréquence de relevé des annonces et alertes (GET /notifications).
+  static const Duration notificationsPollInterval = Duration(seconds: 60);
 }

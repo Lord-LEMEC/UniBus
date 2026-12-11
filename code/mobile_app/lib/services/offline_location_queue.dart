@@ -54,6 +54,12 @@ class OfflineLocationQueue {
     return true;
   }
 
+  /// Point le plus ancien / le plus récent (la file est chronologique : les
+  /// mesures GPS y entrent dans l'ordre). À n'appeler que si la file n'est
+  /// pas vide.
+  GpsPoint get oldest => _items.first;
+  GpsPoint get newest => _items.last;
+
   /// Les [count] plus anciens points, dans l'ordre chronologique.
   List<GpsPoint> peek(int count) =>
       List.unmodifiable(_items.take(count));
