@@ -12,3 +12,5 @@ coverage/
 .DS_Store
 *.log
 /src/generated
+*firebase-adminsdk*.json
+serviceAccount*.json

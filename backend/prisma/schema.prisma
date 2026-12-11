@@ -77,6 +77,8 @@ model User {
   auditLogs         AuditLog[]
   refreshTokens     RefreshToken[]
   reportedIncidents Incident[]
+  notifications     Notification[]
+  deviceTokens      DeviceToken[]
 
   @@map("users")
 }
@@ -255,8 +257,34 @@ model Notification {
   message   String
   type      NotificationType
   createdAt DateTime         @default(now()) @map("created_at")
+  userId    String?          @map("user_id") @db.Uuid
+  data      Json?
+  readAt    DateTime?        @map("read_at")
 
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
   @@map("notifications")
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+  WEB
+}
+
+model DeviceToken {
+  id        String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  token     String         @unique
+  platform  DevicePlatform
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
 }
 
 model Favorite {
