@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniBus · Trajet 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="./mapbox-gl.css">
+<style>
+  :root{ --glass:rgba(13,20,33,.82); --line:#2563EB; --ink:#EEF2F7; --muted:#9AA8BC; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0B1220;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink)}
+  #map{position:fixed;inset:0}
+  .panel{position:fixed;z-index:5;left:16px;top:16px;width:min(340px,calc(100% - 32px));padding:16px;border-radius:16px;background:var(--glass);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 50px -20px rgba(0,0,0,.7)}
+  .panel h1{margin:0 0 2px;font-size:17px;font-weight:800}
+  .panel p.sub{margin:0 0 12px;font-size:12px;color:var(--muted)}
+  label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:9px;letter-spacing:.02em}
+  .ab{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center}
+  .pin{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff}
+  .pin.a{background:#16A34A}.pin.b{background:#DC2626}
+  select,button{height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;font-size:13px;padding:0 10px}
+  select option{color:#111}
+  button{cursor:pointer;font-weight:700}
+  button.primary{background:linear-gradient(140deg,#3B82F6,#1D4ED8);border:none}
+  button[aria-pressed="true"]{background:#2563EB;border-color:#2563EB}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .row button{flex:1}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .stat{padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+  .stat span{display:block;font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+  .stat b{font-size:15px}
+  .bar{height:6px;border-radius:9px;background:rgba(255,255,255,.1);margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3B82F6,#60A5FA)}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.45}
+  .msg{font-size:12px;color:#FBBF24;margin-top:8px;min-height:1em}
+  .mk{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:grid;place-items:center;box-shadow:0 6px 14px rgba(0,0,0,.4);border:2px solid #fff}
+  .mk b{transform:rotate(45deg);color:#fff;font-size:13px}
+  @media (max-width:600px){ .panel{top:auto;bottom:12px;left:12px;padding:12px} .hint{display:none} }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<section class="panel">
+  <h1>Trajet du car en 3D</h1>
+  <p class="sub">Le car UniBus roule du point A au point B par les vraies rues d’Abidjan.</p>
+  <div class="ab"><span class="pin a">A</span><select id="selA"></select></div>
+  <div class="ab" style="margin-top:8px"><span class="pin b">B</span><select id="selB"></select></div>
+  <div class="row"><button id="pick" title="Cliquer deux fois sur la carte : A puis B">Choisir A et B sur la carte</button></div>
+  <div class="row">
+    <button class="primary" id="play">▶ Démarrer</button>
+    <button id="cam" aria-pressed="true" title="La caméra suit le car">Caméra : suivre</button>
+  </div>
+  <div class="row" id="speeds">
+    <button data-x="1">×1</button><button data-x="5" aria-pressed="true">×5</button><button data-x="15">×15</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><span>Distance</span><b id="sDist">—</b></div>
+    <div class="stat"><span>Durée estimée</span><b id="sDur">—</b></div>
+    <div class="stat"><span>Restant</span><b id="sLeft">—</b></div>
+    <div class="stat"><span>Vitesse</span><b id="sSpd">—</b></div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="msg" id="msg"></div>
+  <div class="hint">Astuce : en « caméra libre », clic droit + glisser pour tourner autour du car, molette pour zoomer.</div>
+</section>
+
+<script src="./mapbox-gl.js"></script>
+<script src="./unibus-car3d.js"></script>
+<script src="./unibus-carte.js"></script>
+<script>
+(function(){
+  "use strict";
+  var TOKEN = window.UNIBUS_MAPBOX_TOKEN || 'pk.METTRE_ICI_VOTRE_TOKEN_MAPBOX_PUBLIC';
+  // Points de départ / arrivée proposés (arrêts de test autour de l'Université FHB — coordonnées approximatives)
+  var LIEUX = [
+    ['Université FHB (Cocody)', 5.3460, -3.9870], ['Cité universitaire Mermoz', 5.3400, -3.9950], ['Cocody Saint-Jean', 5.3330, -4.0010],
+    ['Plateau (Cité administrative)', 5.3245, -4.0180], ['Riviéra 2 (carrefour)', 5.3520, -3.9740], ['Riviéra Palmeraie', 5.3700, -3.9550],
+    ['Deux Plateaux (Vallons)', 5.3600, -3.9960], ['Angré Château', 5.3880, -3.9850], ['Adjamé Gare', 5.3560, -4.0230], ['Treichville Gare', 5.2980, -4.0060]
+  ];
+  var $ = function(id){ return document.getElementById(id); };
+  var A = [LIEUX[4][2], LIEUX[4][1]], B = [LIEUX[0][2], LIEUX[0][1]];   // Riviéra 2 → Université FHB
+  ['selA','selB'].forEach(function(id, k){
+    $(id).innerHTML = LIEUX.map(function(l, i){ return '<option value="'+i+'"'+((k===0&&i===4)||(k===1&&i===0)?' selected':'')+'>'+l[0]+'</option>'; }).join('') + '<option value="map" disabled>— point choisi sur la carte —</option>';
+  });
+
+  mapboxgl.accessToken = TOKEN;
+  var map = new mapboxgl.Map({ container:'map', style:'mapbox://styles/mapbox/light-v11', center:A, zoom:18.5, pitch:70, bearing:-20, maxPitch:85,
+    antialias:true, projection:'globe', attributionControl:true });
+  map.addControl(new mapboxgl.NavigationControl({ visualizePitch:true }), 'top-right');
+
+  /* ---------- État du trajet ---------- */
+  var path = null, cum = null, total = 0, dur = 0, d = 0, playing = false, follow = true, speedX = 5;
+  var CAM_ZOOM = 19.2, CAM_PITCH = 74, CAM_AHEAD = 22;   // caméra : proche, basse, regarde 22 m devant le car
+  var pos = A.slice(), hdg = 0, camHdg = null, last = 0, mA = null, mB = null;
+  function kxy(lat){ return [Math.cos(lat*Math.PI/180)*111320, 110540]; }
+  function brg(a, c){ var r=Math.PI/180, y=Math.sin((c[0]-a[0])*r)*Math.cos(c[1]*r), x=Math.cos(a[1]*r)*Math.sin(c[1]*r)-Math.sin(a[1]*r)*Math.cos(c[1]*r)*Math.cos((c[0]-a[0])*r); return (Math.atan2(y,x)/r+360)%360; }
+  function at(m){ m=Math.max(0,Math.min(total,m)); for(var i=1;i<cum.length;i++){ if(m<=cum[i]){ var s=(cum[i]-cum[i-1])||1, f=(m-cum[i-1])/s, a=path[i-1], b=path[i]; return [a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f]; } } return path[path.length-1]; }
+  function fmtKm(m){ return (m/1000).toLocaleString('fr-FR',{maximumFractionDigits:1})+' km'; }
+  function fmtMin(s){ var m=Math.max(0,Math.round(s/60)); return m<1?'< 1 min':(m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')); }
+  function msg(t){ $('msg').textContent = t || ''; }
+
+  /* ---------- Carte : immeubles 3D, ciel, tracé ---------- */
+  map.on('style.load', function(){
+    var labelId = (map.getStyle().layers.filter(function(l){ return l.type === 'symbol' && l.layout && l.layout['text-field']; })[0] || {}).id;
+    if (map.getSource('composite') && !map.getLayer('immeubles-3d')) {
+      map.addLayer({ id:'immeubles-3d', source:'composite', 'source-layer':'building', type:'fill-extrusion', minzoom:13,
+        paint:{ 'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','height'],8],0,'#E4E2DD',30,'#D2D5DA',80,'#BFC6D0'],
+                'fill-extrusion-height':['interpolate',['linear'],['zoom'],13,0,14.5,['coalesce',['get','height'],8]],
+                'fill-extrusion-base':['coalesce',['get','min_height'],0], 'fill-extrusion-opacity':0.92 } }, labelId);
+    }
+    if (!map.getLayer('ciel')) map.addLayer({ id:'ciel', type:'sky', paint:{ 'sky-type':'atmosphere', 'sky-atmosphere-sun':[0, 75], 'sky-atmosphere-sun-intensity':12 } });
+    if (!map.getSource('trajet')) {
+      map.addSource('trajet', { type:'geojson', data:{ type:'FeatureCollection', features:[] } });
+      map.addLayer({ id:'trajet-halo', type:'line', source:'trajet', layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#2563EB','line-width':12,'line-opacity':0.18} }, labelId);
+      map.addLayer({ id:'trajet', type:'line', source:'trajet', layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#2563EB','line-width':5} }, labelId);
+    }
+    // Le car 3D (taille réelle : 12,5 m)
+    if (!map.getLayer('car-3d')) map.addLayer(UniBusCar3D.createLayer({ id:'car-3d', lengthPx:0, getBuses:function(){ return path ? [{ lngLat:pos, heading:hdg }] : []; } }));
+    calculer();
+  });
+
+  function marker(color, letter){ var el=document.createElement('div'); el.className='mk'; el.style.background=color; el.innerHTML='<b>'+letter+'</b>'; return new mapboxgl.Marker({element:el, anchor:'bottom'}); }
+
+  /* ---------- Calcul du trajet A → B (Mapbox Directions, par les rues) ---------- */
+  function calculer(){
+    playing = false; $('play').textContent = '▶ Démarrer'; msg('Calcul du trajet…');
+    if (mA) mA.remove(); if (mB) mB.remove();
+    mA = marker('#16A34A','A').setLngLat(A).addTo(map); mB = marker('#DC2626','B').setLngLat(B).addTo(map);
+    UniBusCarte.route([A, B], TOKEN).then(function(r){
+      path = r.coords; cum = [0]; total = 0;
+      for (var i=1;i<path.length;i++){ var k=kxy(path[i][1]); total += Math.hypot((path[i][0]-path[i-1][0])*k[0],(path[i][1]-path[i-1][1])*k[1]); cum.push(total); }
+      dur = r.duration; d = 0; pos = path[0].slice(); hdg = brg(path[0], path[Math.min(3,path.length-1)]); camHdg = hdg;
+      map.getSource('trajet').setData({ type:'Feature', properties:{}, geometry:{ type:'LineString', coordinates:path } });
+      $('sDist').textContent = fmtKm(total); $('sDur').textContent = fmtMin(dur);
+      msg(''); maj();
+      map.jumpTo({ center:at(CAM_AHEAD), zoom:CAM_ZOOM, pitch:CAM_PITCH, bearing:hdg });
+    }).catch(function(e){ msg('Trajet indisponible : ' + e.message); });
+  }
+
+  /* ---------- Animation ---------- */
+  function maj(){
+    var v = total ? total/dur : 8;                                   // vitesse moyenne réelle du trajet (m/s)
+    $('sLeft').textContent = fmtMin((total - d) / v); $('sSpd').textContent = Math.round(v*3.6) + ' km/h';
+    $('bar').style.width = (total ? d/total*100 : 0) + '%';
+  }
+  function boucle(t){
+    var dt = last ? Math.min(0.05, (t - last)/1000) : 0; last = t;
+    if (playing && path) {
+      var v = total/dur;                                              // m/s réels
+      d = Math.min(total, d + v * speedX * dt);
+      pos = at(d);
+      var ahead = at(d + 14);                                         // direction lissée : on vise 14 m devant
+      if (Math.hypot(ahead[0]-pos[0], ahead[1]-pos[1]) > 1e-7) hdg = brg(pos, ahead);
+      if (follow) {
+        var diff = ((hdg - camHdg + 540) % 360) - 180; camHdg = (camHdg + diff * Math.min(1, dt * 2.2) + 360) % 360;
+        map.jumpTo({ center:at(d + CAM_AHEAD), bearing:camHdg, pitch:CAM_PITCH, zoom:CAM_ZOOM });   // caméra juste derrière le car
+      }
+      maj();
+      if (d >= total) { playing = false; $('play').textContent = '↺ Rejouer'; msg('Arrivé au point B ✔'); }
+    }
+    map.triggerRepaint();
+    requestAnimationFrame(boucle);
+  }
+  requestAnimationFrame(boucle);
+
+  /* ---------- Commandes ---------- */
+  $('play').onclick = function(){
+    if (!path) return;
+    if (d >= total) { d = 0; pos = path[0].slice(); msg(''); }
+    playing = !playing; this.textContent = playing ? '❚❚ Pause' : '▶ Reprendre';
+  };
+  $('cam').onclick = function(){ follow = !follow; this.setAttribute('aria-pressed', follow); this.textContent = follow ? 'Caméra : suivre' : 'Caméra : libre'; };
+  $('speeds').onclick = function(e){ var b=e.target.closest('[data-x]'); if(!b) return; speedX=+b.dataset.x;
+    this.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', x===b); }); };
+  function choisir(sel, isA){ var i = $(sel).value; if (i === 'map') return; var l = LIEUX[+i]; if (isA) A = [l[2], l[1]]; else B = [l[2], l[1]]; calculer(); }
+  $('selA').onchange = function(){ choisir('selA', true); };
+  $('selB').onchange = function(){ choisir('selB', false); };
+  var picking = 0;
+  $('pick').onclick = function(){ picking = 1; follow = false; $('cam').setAttribute('aria-pressed', false); $('cam').textContent = 'Caméra : libre';
+    map.easeTo({ zoom:13, pitch:0, bearing:0, duration:800 }); msg('Clique sur la carte pour placer A…'); };
+  map.on('click', function(e){
+    if (!picking) return;
+    var p = [e.lngLat.lng, e.lngLat.lat];
+    if (picking === 1) { A = p; $('selA').value = 'map'; picking = 2; if (mA) mA.remove(); mA = marker('#16A34A','A').setLngLat(A).addTo(map); msg('…puis clique pour placer B.'); }
+    else { B = p; $('selB').value = 'map'; picking = 0; follow = true; $('cam').setAttribute('aria-pressed', true); $('cam').textContent = 'Caméra : suivre'; calculer(); }
+  });
+})();
+</script>
+</body>
+</html>

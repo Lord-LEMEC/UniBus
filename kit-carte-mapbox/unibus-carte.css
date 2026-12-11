@@ -1,0 +1,150 @@
+/* =========================================================
+   UniBus — Carte de supervision (Mapbox GL)
+   Tout est limité à .unibus-carte : aucun impact sur le reste du site.
+   ========================================================= */
+.unibus-carte{
+  --bg:#F3F6FB; --surface:#FFFFFF; --surface-3:#EEF2F8;
+  --border:#E4EAF2; --border-soft:#EDF1F7;
+  --ink:#0F1B2D; --strong:#0A1420; --muted:#5B6B82; --faint:#93A1B5;
+  --primary:#2563EB; --primary-deep:#1D4ED8; --primary-ink:#1E40AF;
+  --primary-soft:rgba(37,99,235,.09); --primary-line:rgba(37,99,235,.22);
+  --live:#16A34A; --stale:#D97706; --off:#94A3B8; --bad:#DC2626;
+  --l1:#2563EB; --l2:#0D9488; --l3:#7C3AED; --l4:#D97706;
+  --shadow:0 6px 20px -10px rgba(21,40,80,.22), 0 2px 6px -3px rgba(21,40,80,.10);
+  --shadow-lg:0 24px 56px -22px rgba(21,40,80,.30);
+  --r-lg:16px;
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  letter-spacing:-.01em; -webkit-font-smoothing:antialiased;
+}
+.unibus-carte[data-theme="dark"]{
+  --bg:#0B1220; --surface:#111B2D; --surface-3:#172538;
+  --border:#1F2B40; --border-soft:#1A2436;
+  --ink:#E7EDF6; --strong:#F3F7FC; --muted:#93A2B8; --faint:#5E6E86;
+  --primary:#5B9BFF; --primary-deep:#3B82F6; --primary-ink:#9EC2FF;
+  --primary-soft:rgba(91,155,255,.14); --primary-line:rgba(91,155,255,.28);
+  --live:#4ADE80; --stale:#FBBF24; --off:#7E8CA3; --bad:#F87171;
+  --l1:#5B9BFF; --l2:#2DD4BF; --l3:#A78BFA; --l4:#FBBF24;
+  --shadow:0 10px 28px -12px rgba(0,0,0,.6); --shadow-lg:0 28px 64px -24px rgba(0,0,0,.7);
+  color-scheme:dark;
+}
+.unibus-carte *, .unibus-carte *::before, .unibus-carte *::after{box-sizing:border-box}
+
+/* ----- Barre d'outils (Recentrer / Plein écran) ----- */
+.unibus-carte .ubc-bar{display:flex;justify-content:flex-end;gap:9px;margin-bottom:12px;flex-wrap:wrap}
+.unibus-carte .ubc-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px;border-radius:11px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:.15s;border:1px solid var(--border);background:var(--surface);color:var(--ink)}
+.unibus-carte .ubc-btn:hover{background:var(--surface-3)}
+.unibus-carte .ubc-btn.primary{border:none;color:#fff;background:linear-gradient(140deg,var(--primary),var(--primary-deep));box-shadow:0 8px 18px -8px var(--primary-line)}
+.unibus-carte .ubc-btn.primary:hover{filter:brightness(1.07)}
+.unibus-carte .ubc-btn svg{width:16px;height:16px}
+
+/* ----- Cadre de la carte ----- */
+.unibus-carte .map-shell{position:relative;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--border);box-shadow:var(--shadow);height:var(--ubc-height,74vh);min-height:440px;background:#0B1220}
+.unibus-carte .map-shell:fullscreen{height:100vh;border-radius:0}
+.unibus-carte .ubc-map{position:absolute;inset:0}
+.unibus-carte .mapboxgl-ctrl-logo{margin:4px!important}
+.unibus-carte .m-ov{position:absolute;z-index:5}
+.unibus-carte .m-tl{top:13px;left:13px;display:flex;flex-direction:column;gap:9px;max-width:min(260px,46vw)}
+.unibus-carte .m-tr{top:13px;right:13px;display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.unibus-carte .m-bl{left:13px;bottom:28px}
+.unibus-carte .m-glass{background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(12px) saturate(150%);-webkit-backdrop-filter:blur(12px) saturate(150%);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+.unibus-carte .m-search{display:flex;align-items:center;gap:8px;padding:0 12px;height:38px}
+.unibus-carte .m-search svg{width:16px;height:16px;color:var(--faint);flex:0 0 auto}
+.unibus-carte .m-search input{border:none;background:none;outline:none;color:var(--ink);font-size:13px;width:100%;font-family:inherit}
+.unibus-carte .m-count{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--ink);border-radius:30px}
+.unibus-carte .m-count svg{width:16px;height:16px;color:var(--primary-ink);flex:0 0 auto}
+.unibus-carte .m-count b{font-weight:800}
+.unibus-carte .m-layers{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(140deg,var(--primary),var(--primary-deep));color:#fff;display:grid;place-items:center;box-shadow:0 9px 22px -8px var(--primary-line);cursor:pointer;transition:.15s}
+.unibus-carte .m-layers:hover{filter:brightness(1.08)}
+.unibus-carte .m-layers svg{width:19px;height:19px}
+.unibus-carte .m-menu{position:absolute;top:0;right:52px;min-width:192px;padding:6px;z-index:9}
+.unibus-carte .m-menu[hidden]{display:none}
+.unibus-carte .m-menu .mh{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:6px 8px 4px}
+.unibus-carte .m-menu .sep{height:1px;background:var(--border-soft);margin:6px 4px}
+.unibus-carte .m-opt{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:9px;border:none;background:none;width:100%;text-align:left;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+.unibus-carte .m-opt:hover{background:var(--surface-3)}
+.unibus-carte .m-opt svg{width:15px;height:15px;color:var(--muted);flex:0 0 auto}
+.unibus-carte .m-opt .ck{margin-left:auto;display:grid;opacity:0}
+.unibus-carte .m-opt .ck svg{color:var(--primary-ink)}
+.unibus-carte .m-opt.on{background:var(--primary-soft);color:var(--primary-ink)}
+.unibus-carte .m-opt.on svg{color:var(--primary-ink)}
+.unibus-carte .m-opt.on .ck{opacity:1}
+.unibus-carte .m-opt.chip-off{opacity:.42}
+.unibus-carte .m-opt.chip-off .ck{opacity:0}
+.unibus-carte .m-legend{padding:11px 13px;display:flex;flex-direction:column;gap:7px}
+.unibus-carte .m-legend .lh{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.unibus-carte .m-legend .lr{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--ink);font-weight:600}
+.unibus-carte .m-legend .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+
+/* ----- Marqueur bus ----- */
+.unibus-carte .bus-marker{display:flex;flex-direction:column;align-items:center;cursor:pointer;will-change:transform}
+.unibus-carte .bus-marker .bm-no{font-size:10px;font-weight:800;color:#fff;padding:1px 6px;border-radius:5px;border:1.5px solid #fff;line-height:1.4;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.unibus-carte .bus-marker .bm-circle{width:32px;height:32px;border-radius:50%;background:#fff;border:3px solid #16A34A;display:grid;place-items:center;margin-top:-2px;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.unibus-carte .bus-marker .bm-circle svg{width:16px;height:16px}
+.unibus-carte .bus-marker.off{opacity:.9}
+
+/* ----- Fiche bus (popup) ----- */
+.unibus-carte .mapboxgl-popup{max-width:260px!important}
+.unibus-carte .mapboxgl-popup-content{padding:0!important;background:transparent!important;box-shadow:none!important;border-radius:14px!important}
+.unibus-carte .mapboxgl-popup-tip{display:none}
+.unibus-carte .pp{padding:13px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-lg);width:224px;color:var(--ink)}
+.unibus-carte .pp-top{display:flex;align-items:center;gap:10px;margin-bottom:11px}
+.unibus-carte .pp-no{width:37px;height:37px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;flex:0 0 auto}
+.unibus-carte .pp-top b{font-size:14px;color:var(--strong);display:block}
+.unibus-carte .pp-top span{font-size:11px;color:var(--faint)}
+.unibus-carte .pp-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.unibus-carte .pp-grid span{font-size:10px;color:var(--faint);font-weight:600;display:block}
+.unibus-carte .pp-grid b{font-size:12.5px;color:var(--ink);font-weight:700}
+.unibus-carte .pp-top{padding-right:24px}
+.unibus-carte .mapboxgl-popup-close-button{top:9px;right:9px;width:24px;height:24px;border-radius:7px;font-size:17px;line-height:1;color:var(--muted);background:var(--surface-3);border:none;cursor:pointer;z-index:2}
+.unibus-carte .mapboxgl-popup-close-button:hover{color:var(--strong);background:var(--border)}
+
+/* ----- Message « 3 fiches maximum » ----- */
+.unibus-carte .ubc-notice{position:absolute;left:50%;bottom:28px;z-index:12;transform:translate(-50%,10px);max-width:calc(100% - 32px);
+  padding:10px 15px;border-radius:12px;font-size:12.5px;font-weight:600;color:var(--ink);background:var(--surface);
+  border:1px solid var(--border);border-left:3px solid var(--stale);box-shadow:var(--shadow-lg);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.unibus-carte .ubc-notice.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:900px){
+  .unibus-carte .map-shell{height:var(--ubc-height-mobile,68vh)}
+  .unibus-carte .m-count-lbl{display:none}
+}
+
+/* ----- Arrêts + message d'état ----- */
+.unibus-carte .pp-stop{width:auto;min-width:170px;display:flex;flex-direction:column;gap:2px}
+.unibus-carte .pp-stop .pp-k{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.unibus-carte .pp-stop b{font-size:14px;color:var(--strong)}
+.unibus-carte .pp-stop .pp-l{font-size:11.5px;color:var(--muted)}
+.unibus-carte .ubc-status{position:absolute;z-index:6;top:62px;left:50%;transform:translateX(-50%);padding:8px 14px;font-size:12.5px;font-weight:600;color:var(--ink);border-radius:30px;max-width:calc(100% - 32px);text-align:center}
+.unibus-carte .ubc-status[hidden]{display:none}
+@media (max-width:900px){ .unibus-carte .ubc-status{top:auto;bottom:118px} }
+
+/* ----- Trajet routier, prochain arrêt, temps d'arrivée ----- */
+.unibus-carte .ubc-ln{display:flex;flex-direction:column;gap:1px;min-width:0}
+.unibus-carte .ubc-ln small{font-size:10.5px;font-weight:600;color:var(--faint)}
+.unibus-carte .pp-eta{margin-top:11px;padding:9px 11px;border-radius:10px;background:var(--primary-soft);display:flex;flex-direction:column;gap:2px}
+.unibus-carte .pp-eta span{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--primary-ink)}
+.unibus-carte .pp-eta b{font-size:15px;color:var(--strong);font-weight:800}
+.unibus-carte .pp-eta b small{font-size:12px;font-weight:600;color:var(--muted)}
+.unibus-carte .pp-eta em{font-style:normal;font-size:10.5px;color:var(--faint)}
+.unibus-carte .pp-arr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border-soft);font-size:12px;color:var(--ink)}
+.unibus-carte .pp-arr span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.unibus-carte .pp-arr b{font-size:13px;color:var(--strong)}
+.unibus-carte .pp-arr small{font-size:11px;color:var(--faint)}
+.unibus-carte .pp-no.sm{width:26px;height:22px;border-radius:6px;font-size:11px;display:grid;place-items:center;color:#fff;font-weight:800;flex:0 0 auto}
+.unibus-carte .pp-stop{min-width:210px}
+
+/* ----- Cars 3D sur la carte + fenêtre « Voir le car en 3D » ----- */
+.unibus-carte .m-3d{width:44px;height:36px;border-radius:12px;font:800 13px/1 Inter,system-ui,sans-serif;color:var(--muted);cursor:pointer;letter-spacing:.02em}
+.unibus-carte .m-3d[aria-pressed="true"]{color:#fff;background:linear-gradient(140deg,var(--primary),var(--primary-deep));border-color:transparent}
+.unibus-carte .bus-marker.as3d .bm-circle{display:none}
+.unibus-carte .bus-marker.as3d .bm-no{font-size:11px;padding:2px 7px;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.unibus-carte .pp-3d{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin:0 0 11px;height:32px;border:none;border-radius:9px;
+  background:linear-gradient(140deg,var(--primary),var(--primary-deep));color:#fff;font:700 12px Inter,system-ui,sans-serif;cursor:pointer}
+.unibus-carte .pp-3d svg{width:15px;height:15px}
+.unibus-carte .ubc-car3d{position:absolute;z-index:20;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(680px,calc(100% - 24px));padding:10px 12px 8px;border-radius:16px}
+.unibus-carte .ubc-car3d .c3-h{display:flex;align-items:center;gap:10px;padding:2px 2px 6px}
+.unibus-carte .ubc-car3d .c3-h b{font-size:14px;color:var(--strong)}
+.unibus-carte .ubc-car3d .c3-h span{font-size:12px;color:var(--faint)}
+.unibus-carte .ubc-car3d .c3-h button{margin-left:auto;width:30px;height:30px;border:none;border-radius:8px;background:var(--surface-3);color:var(--muted);font-size:18px;cursor:pointer}
+.unibus-carte .ubc-car3d iframe{display:block;width:100%;height:min(340px,52vh);border:0;border-radius:12px;color-scheme:light;background:radial-gradient(ellipse at 50% 35%,#FFFFFF 0%,#E9EDF2 55%,#D3D9E1 100%)}
+.unibus-carte .ubc-car3d p{margin:2px 0 0;text-align:center;font-size:11px;color:var(--faint)}

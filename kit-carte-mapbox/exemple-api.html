@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniBus — Carte branchée sur le serveur</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="./mapbox-gl.css">
+<link rel="stylesheet" href="./unibus-carte.css">
+<style>
+  body{margin:0;padding:24px;background:#0B1220;color:#E7EDF6;font-family:'Inter',system-ui,sans-serif}
+  h1{font-size:22px;margin:0 0 4px} p{margin:0 0 16px;color:#93A2B8;font-size:13.5px}
+  form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  input,button{height:40px;border-radius:10px;border:1px solid #1F2B40;background:#111B2D;color:#E7EDF6;padding:0 12px;font:inherit}
+  button{background:#2563EB;border:none;font-weight:700;cursor:pointer}
+  #msg{font-size:13px;color:#FBBF24;margin-bottom:12px}
+  @media (max-width:600px){ body{padding:16px} }
+</style>
+</head>
+<body>
+  <h1>Carte UniBus — données réelles</h1>
+  <p>Exemple d'intégration avec le serveur UniBus : lignes, arrêts et bus en direct (Socket.IO), cars 3D.
+     Connexion avec un compte <b>administrateur</b>. ⚠️ Le serveur n'accepte que les domaines autorisés (CORS).</p>
+  <form id="login"><input id="email" type="email" placeholder="E-mail admin" required><input id="pass" type="password" placeholder="Mot de passe" required><button>Se connecter</button></form>
+  <div id="msg"></div>
+  <div id="carte-unibus"></div>
+
+  <script src="./mapbox-gl.js"></script>
+  <script src="./unibus-car3d.js"></script>     <!-- cars 3D : à charger AVANT unibus-carte.js -->
+  <script src="./unibus-carte.js"></script>
+  <script src="./socket.io.min.js"></script>
+  <script>
+  (function(){
+    var SERVEUR = 'https://unibus-backend-dhhh.onrender.com';
+    var API = SERVEUR + '/api/v1';
+    var MAPBOX_TOKEN = 'pk.VOTRE_TOKEN_MAPBOX_PUBLIC';      // ← votre token public Mapbox
+    var PALETTE = ['#2563EB','#0D9488','#7C3AED','#D97706','#DB2777','#0891B2','#65A30D','#DC2626'];
+    var token = null, busParId = {}, carte = null;
+    function msg(t){ document.getElementById('msg').textContent = t || ''; }
+    function api(path){ return fetch(API + path, { headers: { Authorization: 'Bearer ' + token } }).then(function(r){ if(!r.ok) throw new Error(path + ' → ' + r.status); return r.json(); }); }
+    function liste(d){ return Array.isArray(d) ? d : (d.items || []); }
+
+    // 1) Mode RÉEL : aucun bus de démonstration (simulate:false)
+    carte = UniBusCarte.init('#carte-unibus', { token: MAPBOX_TOKEN, simulate: false, routing: true });
+    carte.setStatus('Connectez-vous pour afficher les données du serveur.');
+
+    document.getElementById('login').addEventListener('submit', function(e){
+      e.preventDefault(); msg('Connexion…');
+      fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: document.getElementById('email').value, password: document.getElementById('pass').value }) })
+        .then(function(r){ return r.json().then(function(d){ if(!r.ok) throw new Error(d.message || r.status); return d; }); })
+        .then(function(d){ token = d.accessToken; msg(''); return charger(); })
+        .catch(function(err){ msg('Échec : ' + err.message); });
+    });
+
+    function charger(){
+      // 2) Lignes + arrêts (le tracé suit les rues grâce à routing:true)
+      return Promise.all([ api('/routes?limit=100'), api('/buses?limit=100') ]).then(function(rr){
+        liste(rr[1]).forEach(function(b){ busParId[b.id] = b; });
+        var lignes = liste(rr[0]).filter(function(l){ return l.status === 'ACTIVE'; });
+        return Promise.all(lignes.map(function(l){ return api('/routes/' + l.id + '/stops'); })).then(function(arrets){
+          carte.setLines(lignes.map(function(l, i){ return { id: l.id, name: l.name, color: PALETTE[i % PALETTE.length],
+            stops: arrets[i].map(function(s){ return { id: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude, order: s.stopOrder }; }) }; }));
+          carte.setStatus(lignes.length ? null : 'Aucune ligne active sur le serveur.');
+        });
+      }).then(function(){
+        // 3) Positions actuelles, puis temps réel par Socket.IO
+        return api('/tracking/buses').then(function(ps){ ps.forEach(position); if(!ps.length) carte.setStatus('Aucun bus en circulation pour le moment.'); });
+      }).then(function(){
+        var socket = io(SERVEUR, { auth: { token: token } });
+        socket.on('bus:location', position);
+        socket.on('trip:status', function(e){ if(e.status === 'COMPLETED' || e.status === 'CANCELLED') carte.removeBus(numero(e.busId)); });
+      }).catch(function(err){ msg('Erreur : ' + err.message); });
+    }
+    function numero(id){ return busParId[id] ? busParId[id].busNumber : String(id).slice(0, 4); }
+    function position(p){
+      carte.setStatus(null);
+      carte.updateBus({ no: numero(p.busId), lng: p.longitude, lat: p.latitude, line: p.routeId,
+        speed: p.speed, heading: p.heading, state: p.isStale ? 'stale' : 'live' });
+    }
+  })();
+  </script>
+</body>
+</html>

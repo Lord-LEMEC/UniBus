@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniBus — Carte de supervision</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<!-- 1) Mapbox GL + style de la carte UniBus -->
+<link rel="stylesheet" href="./mapbox-gl.css">
+<link rel="stylesheet" href="./unibus-carte.css">
+<style>
+  body{margin:0;padding:24px;background:#F3F6FB;font-family:'Inter',system-ui,sans-serif;color:#0F1B2D}
+  @media (prefers-color-scheme:dark){ body{background:#0B1220;color:#E7EDF6} }
+  h1{font-size:22px;margin:0 0 4px} p{margin:0 0 18px;color:#5B6B82;font-size:14px}
+  @media (max-width:600px){ body{padding:16px} }
+</style>
+</head>
+<body>
+  <h1>Supervision en direct</h1>
+  <p>Position temps réel des bus · carte Mapbox</p>
+
+  <!-- 2) Le conteneur : la carte se construit dedans -->
+  <div id="carte-unibus"></div>
+
+  <!-- 3) Scripts : Mapbox GL d'abord, puis la carte UniBus -->
+  <script src="./mapbox-gl.js"></script>
+  <script src="./unibus-car3d.js"></script>
+  <script src="./unibus-carte.js"></script>
+  <script>
+    var carte = UniBusCarte.init('#carte-unibus', {
+      token: 'pk.METTRE_ICI_VOTRE_TOKEN_MAPBOX_PUBLIC',
+      routing: true          // lignes par les routes, arrêts, prochain arrêt, temps d'arrivée
+    });
+  </script>
+</body>
+</html>
