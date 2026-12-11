@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
 import { ListNotificationsQuery } from './dto/list-notifications.query';
 import { RegisterDeviceDto } from './dto/register-device.dto';
-import { PushService } from './push.service';
+import { PushService, type PushMessage } from './push.service';
 
 export type NotificationTypeName = 'BUS_APPROACHING' | 'DELAY' | 'LINE_INTERRUPTED' | 'INCIDENT' | 'ANNOUNCEMENT';
 
@@ -117,11 +117,11 @@ export class NotificationsService {
     const ids = [...new Set(userIds)];
     if (ids.length === 0) return 0;
 
-    const tokens: string[] = [];
+    const messages: PushMessage[] = [];
     for (let i = 0; i < ids.length; i += WRITE_CHUNK) {
       const chunk = ids.slice(i, i + WRITE_CHUNK);
       // La base d'abord : l'historique existe même si l'envoi push échoue
-      await this.prisma.notification.createMany({
+      const created = await this.prisma.notification.createManyAndReturn({
         data: chunk.map((userId) => ({
           userId,
           type: input.type,
@@ -129,19 +129,25 @@ export class NotificationsService {
           message: input.message,
           data: input.data,
         })),
+        select: { id: true, userId: true },
       });
+      // Chaque destinataire reçoit l'identifiant de SA notification : l'app peut la marquer comme lue
+      const notificationIdByUser = new Map(created.map((n) => [n.userId, n.id]));
       const devices = await this.prisma.deviceToken.findMany({
         where: { userId: { in: chunk } },
-        select: { token: true },
+        select: { token: true, userId: true },
       });
-      tokens.push(...devices.map((d) => d.token));
+      for (const d of devices) {
+        messages.push({
+          token: d.token,
+          title: input.title,
+          body: input.message,
+          data: { ...input.data, type: input.type, notificationId: notificationIdByUser.get(d.userId) ?? '' },
+        });
+      }
     }
 
-    const dead = await this.push.send(tokens, {
-      title: input.title,
-      body: input.message,
-      data: { ...input.data, type: input.type },
-    });
+    const dead = await this.push.send(messages);
     if (dead.length) {
       await this.prisma.deviceToken.deleteMany({ where: { token: { in: dead } } });
     }

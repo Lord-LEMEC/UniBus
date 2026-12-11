@@ -1,7 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { PushService } from './push.service';
 
-const sendEachForMulticast = jest.fn();
+const sendEach = jest.fn();
 
 jest.mock('firebase-admin/app', () => ({
   getApps: () => [],
@@ -9,7 +9,7 @@ jest.mock('firebase-admin/app', () => ({
   cert: jest.fn((account: unknown) => account),
 }));
 jest.mock('firebase-admin/messaging', () => ({
-  getMessaging: () => ({ sendEachForMulticast }),
+  getMessaging: () => ({ sendEach }),
 }));
 
 function serviceWith(value: string | undefined) {
@@ -20,17 +20,19 @@ function serviceWith(value: string | undefined) {
   return service;
 }
 
+const msg = (token: string) => ({ token, title: 't', body: 'b' });
+
 const encodedAccount = Buffer.from(JSON.stringify({ project_id: 'demo' })).toString('base64');
 
 describe('PushService', () => {
-  beforeEach(() => sendEachForMulticast.mockReset());
+  beforeEach(() => sendEach.mockReset());
 
   it('est désactivé sans clé de service, et send ne fait rien', async () => {
     const service = serviceWith(undefined);
     service.onModuleInit();
     expect(service.enabled).toBe(false);
-    await expect(service.send(['tok'], { title: 't', body: 'b' })).resolves.toEqual([]);
-    expect(sendEachForMulticast).not.toHaveBeenCalled();
+    await expect(service.send([msg('tok')])).resolves.toEqual([]);
+    expect(sendEach).not.toHaveBeenCalled();
   });
 
   it('refuse de démarrer avec une clé invalide, sans la recopier dans le message', () => {
@@ -42,7 +44,7 @@ describe('PushService', () => {
   it('renvoie uniquement les jetons morts', async () => {
     const service = serviceWith(encodedAccount);
     service.onModuleInit();
-    sendEachForMulticast.mockResolvedValue({
+    sendEach.mockResolvedValue({
       failureCount: 2,
       responses: [
         { success: true },
@@ -51,18 +53,32 @@ describe('PushService', () => {
       ],
     });
 
-    await expect(service.send(['ok', 'dead', 'retry'], { title: 't', body: 'b' })).resolves.toEqual(['dead']);
+    await expect(service.send(['ok', 'dead', 'retry'].map(msg))).resolves.toEqual(['dead']);
+  });
+
+  it('envoie à chaque appareil son propre contenu', async () => {
+    const service = serviceWith(encodedAccount);
+    service.onModuleInit();
+    sendEach.mockResolvedValue({ failureCount: 0, responses: [{ success: true }, { success: true }] });
+
+    await service.send([
+      { token: 'a', title: 't', body: 'b', data: { notificationId: 'n1' } },
+      { token: 'b', title: 't', body: 'b', data: { notificationId: 'n2' } },
+    ]);
+
+    const sent = sendEach.mock.calls[0][0] as { token: string; data: Record<string, string> }[];
+    expect(sent.map((m) => [m.token, m.data.notificationId])).toEqual([['a', 'n1'], ['b', 'n2']]);
   });
 
   it('découpe les envois par lots de 500 (limite FCM)', async () => {
     const service = serviceWith(encodedAccount);
     service.onModuleInit();
-    sendEachForMulticast.mockImplementation(({ tokens }: { tokens: string[] }) =>
-      Promise.resolve({ failureCount: 0, responses: tokens.map(() => ({ success: true })) }),
+    sendEach.mockImplementation((messages: unknown[]) =>
+      Promise.resolve({ failureCount: 0, responses: messages.map(() => ({ success: true })) }),
     );
 
-    await service.send(Array.from({ length: 1201 }, (_, i) => `tok-${i}`), { title: 't', body: 'b' });
+    await service.send(Array.from({ length: 1201 }, (_, i) => msg(`tok-${i}`)));
 
-    expect(sendEachForMulticast.mock.calls.map(([m]) => m.tokens.length)).toEqual([500, 500, 201]);
+    expect(sendEach.mock.calls.map(([m]) => m.length)).toEqual([500, 500, 201]);
   });
 });
