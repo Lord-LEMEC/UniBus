@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniBus · Carte</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="./mapbox-gl.css">
+<link rel="stylesheet" href="./unibus-carte.css">
+<style>
+  html,body{margin:0;height:100%;background:#0B1220;font-family:'Inter',system-ui,sans-serif}
+  #carte-unibus{height:100%}
+  /* la carte occupe tout l'écran de l'onglet */
+  #carte-unibus .map-shell{height:100%;min-height:0;border-radius:0;border:0}
+  #carte-unibus .ubc-bar{display:none}
+</style>
+</head>
+<body>
+<!--
+  Carte UniBus pour l'APPLICATION ÉTUDIANTE (même carte que le portail admin, approuvée par l'équipe).
+  - Mode réel uniquement (simulate:false) : aucun bus de démonstration.
+  - Connexion : l'application envoie le jeton de l'étudiant connecté, sans redemander de mot de passe :
+        iframe.contentWindow.postMessage({ type: 'unibus-session', accessToken: '...' }, '*');
+    (ou, pour tester seul : carte-etudiant.html?demo=1 → bus de démonstration)
+  - À charger depuis le même dossier que les fichiers du kit (mapbox-gl.*, unibus-carte.*, unibus-car3d.js, socket.io.min.js).
+-->
+<div id="carte-unibus"></div>
+<script src="./mapbox-gl.js"></script>
+<script src="./unibus-car3d.js"></script>
+<script src="./unibus-carte.js"></script>
+<script src="./socket.io.min.js"></script>
+<script>
+(function(){
+  "use strict";
+  var SERVEUR = 'https://unibus-backend-dhhh.onrender.com', API = SERVEUR + '/api/v1';
+  var MAPBOX_TOKEN = 'pk.METTRE_ICI_VOTRE_TOKEN_MAPBOX_PUBLIC';
+  var PALETTE = ['#2563EB','#0D9488','#7C3AED','#D97706','#DB2777','#0891B2','#65A30D','#DC2626'];
+  var demo = /[?&]demo=1/.test(location.search);
+  var token = null, busParId = {}, socket = null, charge = false;
+
+  // Même carte que le portail : globe, style Nocturne, cars 3D, lignes par les rues, temps d'arrivée
+  var carte = UniBusCarte.init('#carte-unibus', { token: MAPBOX_TOKEN, simulate: demo, routing: true, toolbar: false, style: 'dark-v11', theme: 'dark' });
+  if (demo) return;
+  carte.setStatus('Connexion à UniBus…');
+
+  function api(path){ return fetch(API + path, { headers: { Authorization: 'Bearer ' + token } }).then(function(r){ if(!r.ok) throw new Error(path + ' → ' + r.status); return r.json(); }); }
+  function liste(d){ return Array.isArray(d) ? d : (d && d.items) || []; }
+  function numero(id){ return busParId[id] ? busParId[id].busNumber : String(id).slice(0, 4); }
+  function position(p){
+    if (!p || p.latitude == null) return;
+    carte.setStatus(null);
+    carte.updateBus({ no: numero(p.busId), lng: p.longitude, lat: p.latitude, line: p.routeId, speed: p.speed, heading: p.heading, state: p.isStale ? 'stale' : 'live' });
+  }
+
+  function charger(){
+    if (charge) return; charge = true;
+    Promise.all([ api('/routes?status=ACTIVE&limit=100'), api('/buses?limit=100') ]).then(function(rr){
+      liste(rr[1]).forEach(function(b){ busParId[b.id] = b; });
+      var lignes = liste(rr[0]);
+      return Promise.all(lignes.map(function(l){ return api('/routes/' + l.id + '/stops'); })).then(function(arrets){
+        carte.setLines(lignes.map(function(l, i){ return { id: l.id, name: l.name, color: PALETTE[i % PALETTE.length],
+          stops: arrets[i].map(function(s){ return { id: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude, order: s.stopOrder }; }) }; }));
+      });
+    }).then(function(){ return api('/tracking/buses'); }).then(function(ps){
+      ps.forEach(position);
+      if (!ps.length) carte.setStatus('Aucun bus en circulation pour le moment.');
+      // Rafraîchissement de secours toutes les 30 s (si le temps réel est coupé ou indisponible)
+      setInterval(function(){ if (document.visibilityState !== 'hidden' && (!socket || !socket.connected)) api('/tracking/buses').then(function(l){ l.forEach(position); }).catch(function(){}); }, 30000);
+      if (typeof window.io !== 'function') return;
+      // Temps réel : un étudiant doit s'abonner à chaque bus (les admins reçoivent tout automatiquement)
+      socket = io(SERVEUR, { auth: { token: token } });
+      socket.on('connect', function(){ Object.keys(busParId).slice(0, 50).forEach(function(id){ socket.emit('bus:subscribe', { busId: id }); }); });
+      socket.on('bus:location', position);
+      socket.on('trip:status', function(e){ if (e.status === 'COMPLETED' || e.status === 'CANCELLED') carte.removeBus(numero(e.busId)); });
+    }).catch(function(err){ charge = false; carte.setStatus('Impossible de charger la carte (' + err.message + ').'); });
+  }
+
+  // Le jeton arrive de l'application (Flutter) par postMessage
+  window.addEventListener('message', function(e){
+    var d = e.data || {};
+    if (d.type === 'unibus-session' && d.accessToken) {
+      var nouveau = d.accessToken !== token; token = d.accessToken;
+      if (socket && nouveau) { socket.auth = { token: token }; socket.disconnect().connect(); }
+      charger();
+    }
+  });
+  // Prévient l'application que la carte est prête à recevoir le jeton
+  try { window.parent.postMessage({ type: 'unibus-carte-prete' }, '*'); } catch (e) {}
+})();
+</script>
+</body>
+</html>

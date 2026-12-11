@@ -1,0 +1,41 @@
+UNIBUS — LA CARTE COMPLÈTE (v1.3)
+===================================
+
+CONTENU DU DOSSIER
+  index.html               démo (bus de démonstration qui roulent, cars 3D)
+  carte-etudiant.html      LA CARTE POUR L'APPLICATION ÉTUDIANTE (mode réel, Nocturne, 3D) — voir INTEGRATION-FLUTTER.md
+  INTEGRATION-FLUTTER.md   le code Flutter à coller pour afficher cette carte dans l'onglet Carte
+  trajet-3d.html           ANIMATION : le car roule du point A au point B (vraies rues, immeubles 3D, caméra qui suit)
+  exemple-api.html         la même carte branchée sur le VRAI serveur UniBus (connexion admin)
+  unibus-carte.js / .css   la carte UniBus (lignes, arrêts, bus, fiches, itinéraires, temps d’arrivée)
+  unibus-car3d.js          les cars 3D dessinés sur la carte
+  car-3d-unibus-seul.html  le car 3D seul (fenêtre « Voir le car en 3D », ou en iframe)
+  mapbox-gl.js / .css      Mapbox GL v2.15 (fond de carte, globe 3D)
+  socket.io.min.js         Socket.IO v4.8.1 (positions des bus en temps réel)
+  README.md                mode d’emploi complet + toutes les fonctionnalités
+
+ESSAYER
+  1. Ouvrir un terminal dans ce dossier
+  2. npx serve .
+  3. Ouvrir http://localhost:3000            (démo)
+     ou     http://localhost:3000/trajet-3d.html    (animation A → B)
+     ou     http://localhost:3000/exemple-api.html  (vraies données)
+  (ne pas ouvrir en double-clic : il faut un serveur)
+
+INTÉGRER DANS UNE PAGE
+  <link rel="stylesheet" href="mapbox-gl.css">
+  <link rel="stylesheet" href="unibus-carte.css">
+  <div id="carte-unibus"></div>
+  <script src="mapbox-gl.js"></script>
+  <script src="unibus-car3d.js"></script>
+  <script src="unibus-carte.js"></script>
+  <script>
+    var carte = UniBusCarte.init('#carte-unibus', { token: 'pk.VOTRE_TOKEN', routing: true, simulate: false });
+  </script>
+
+IMPORTANT
+  - simulate:false = seulement les vrais bus (aucun bus de démonstration en boucle).
+  - Utiliser le mapbox-gl.js DE CE DOSSIER (sinon pas de globe 3D).
+  - Le serveur UniBus n’accepte que les domaines autorisés (CORS) : demander au responsable du backend
+    d’ajouter votre adresse (ex. http://localhost:3000) à CORS_ORIGINS pour tester exemple-api.html.
+  - Créer votre propre token Mapbox (gratuit) sur https://account.mapbox.com.
