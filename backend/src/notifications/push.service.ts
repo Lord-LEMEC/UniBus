@@ -3,7 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getMessaging, type Messaging } from 'firebase-admin/messaging';
 
-export interface PushPayload {
+/** Un message pour un appareil : le contenu peut différer d'un destinataire à l'autre (identifiant de notification). */
+export interface PushMessage {
+  token: string;
   title: string;
   body: string;
   /** FCM n'accepte que des chaînes dans `data` */
@@ -16,7 +18,7 @@ const DEAD_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
 ]);
 
-// Limite imposée par FCM pour sendEachForMulticast
+// Limite imposée par FCM pour sendEach
 const FCM_BATCH_SIZE = 500;
 
 /**
@@ -52,22 +54,24 @@ export class PushService implements OnModuleInit {
     return this.messaging !== null;
   }
 
-  /** Envoie à tous les jetons et renvoie ceux qui sont morts, pour que l'appelant les supprime. */
-  async send(tokens: string[], payload: PushPayload): Promise<string[]> {
-    if (!this.messaging || tokens.length === 0) return [];
+  /** Envoie chaque message et renvoie les jetons morts, pour que l'appelant les supprime. */
+  async send(messages: PushMessage[]): Promise<string[]> {
+    if (!this.messaging || messages.length === 0) return [];
 
     const dead: string[] = [];
-    for (let i = 0; i < tokens.length; i += FCM_BATCH_SIZE) {
-      const batch = tokens.slice(i, i + FCM_BATCH_SIZE);
-      const res = await this.messaging.sendEachForMulticast({
-        tokens: batch,
-        notification: { title: payload.title, body: payload.body },
-        data: payload.data,
-        android: { priority: 'high' },
-        apns: { payload: { aps: { sound: 'default' } } },
-      });
+    for (let i = 0; i < messages.length; i += FCM_BATCH_SIZE) {
+      const batch = messages.slice(i, i + FCM_BATCH_SIZE);
+      const res = await this.messaging.sendEach(
+        batch.map((m) => ({
+          token: m.token,
+          notification: { title: m.title, body: m.body },
+          data: m.data,
+          android: { priority: 'high' as const },
+          apns: { payload: { aps: { sound: 'default' } } },
+        })),
+      );
       res.responses.forEach((r, idx) => {
-        if (!r.success && r.error && DEAD_TOKEN_CODES.has(r.error.code)) dead.push(batch[idx]);
+        if (!r.success && r.error && DEAD_TOKEN_CODES.has(r.error.code)) dead.push(batch[idx].token);
       });
       if (res.failureCount > 0) {
         this.logger.warn(`${res.failureCount}/${batch.length} envois push en échec (${dead.length} jetons morts)`);

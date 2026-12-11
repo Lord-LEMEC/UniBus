@@ -6,7 +6,7 @@ import type { PushService } from './push.service';
 function setup() {
   const prisma = {
     notification: {
-      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+      createManyAndReturn: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       findFirst: jest.fn(),
       findMany: jest.fn(),
@@ -32,13 +32,20 @@ describe('NotificationsService', () => {
     it("n'écrit ni n'envoie rien sans destinataire", async () => {
       const { prisma, push, service } = setup();
       await expect(service.notifyUsers([], { type: 'INCIDENT', title: 't', message: 'm' })).resolves.toBe(0);
-      expect(prisma.notification.createMany).not.toHaveBeenCalled();
+      expect(prisma.notification.createManyAndReturn).not.toHaveBeenCalled();
       expect(push.send).not.toHaveBeenCalled();
     });
 
     it('dédoublonne, enregistre en base, envoie et supprime les jetons morts', async () => {
       const { prisma, push, service } = setup();
-      prisma.deviceToken.findMany.mockResolvedValue([{ token: 'tok-a' }, { token: 'tok-b' }]);
+      prisma.notification.createManyAndReturn.mockResolvedValue([
+        { id: 'n1', userId: 'u1' },
+        { id: 'n2', userId: 'u2' },
+      ]);
+      prisma.deviceToken.findMany.mockResolvedValue([
+        { token: 'tok-a', userId: 'u1' },
+        { token: 'tok-b', userId: 'u2' },
+      ]);
       push.send.mockResolvedValue(['tok-b']);
 
       const count = await service.notifyUsers(['u1', 'u2', 'u1'], {
@@ -49,23 +56,24 @@ describe('NotificationsService', () => {
       });
 
       expect(count).toBe(2);
-      const rows = prisma.notification.createMany.mock.calls[0][0].data;
+      const rows = prisma.notification.createManyAndReturn.mock.calls[0][0].data;
       expect(rows.map((r: { userId: string }) => r.userId)).toEqual(['u1', 'u2']);
-      expect(push.send).toHaveBeenCalledWith(['tok-a', 'tok-b'], {
-        title: 'Panne',
-        body: 'Bus arrêté',
-        data: { incidentId: 'i1', type: 'INCIDENT' },
-      });
+      // Chaque appareil reçoit l'identifiant de la notification de SON utilisateur
+      expect(push.send).toHaveBeenCalledWith([
+        { token: 'tok-a', title: 'Panne', body: 'Bus arrêté', data: { incidentId: 'i1', type: 'INCIDENT', notificationId: 'n1' } },
+        { token: 'tok-b', title: 'Panne', body: 'Bus arrêté', data: { incidentId: 'i1', type: 'INCIDENT', notificationId: 'n2' } },
+      ]);
       expect(prisma.deviceToken.deleteMany).toHaveBeenCalledWith({ where: { token: { in: ['tok-b'] } } });
     });
 
     it("garde l'historique en base même si l'envoi push échoue", async () => {
       const { prisma, push, service } = setup();
-      prisma.deviceToken.findMany.mockResolvedValue([{ token: 'tok-a' }]);
+      prisma.notification.createManyAndReturn.mockResolvedValue([{ id: 'n1', userId: 'u1' }]);
+      prisma.deviceToken.findMany.mockResolvedValue([{ token: 'tok-a', userId: 'u1' }]);
       push.send.mockRejectedValue(new Error('FCM indisponible'));
 
       await expect(service.notifyUsers(['u1'], { type: 'DELAY', title: 't', message: 'm' })).rejects.toThrow();
-      expect(prisma.notification.createMany).toHaveBeenCalledTimes(1);
+      expect(prisma.notification.createManyAndReturn).toHaveBeenCalledTimes(1);
     });
   });
 
