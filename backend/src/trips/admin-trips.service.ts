@@ -123,6 +123,7 @@ export class AdminTripsService {
       startedAt: trip.startedAt?.toISOString() ?? null,
       endedAt: trip.endedAt?.toISOString() ?? null,
       at: new Date().toISOString(),
+      action: wasRunning ? 'TRIP_CANCELLED_RUNNING' : 'TRIP_CANCELLED',
     });
     await this.audit(actorId, 'TRIP_CANCELLED', { tripId: id });
     return trip;

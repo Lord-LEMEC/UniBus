@@ -180,7 +180,7 @@ Juste après l'abonnement, le serveur envoie la dernière position connue du bus
 | Événement | Destinataires | Contenu |
 |---|---|---|
 | `bus:location` | Abonnés au bus, administrateurs | Position du bus (voir ci-dessous) |
-| `trip:status` | Abonnés au bus, administrateurs | `{ tripId, busId, routeId, status, startedAt, endedAt, at }` |
+| `trip:status` | Abonnés au bus, administrateurs | `{ tripId, busId, routeId, status, startedAt, endedAt, at, action }`. `action` indique la transition : `TRIP_STARTED`, `TRIP_PAUSED`, `TRIP_RESUMED`, `TRIP_ENDED`, `TRIP_CANCELLED` ou `TRIP_CANCELLED_RUNNING` |
 | `incident:created` | Administrateurs | Incident créé |
 | `incident:updated` | Administrateurs et auteur du signalement | Changement de statut d'un incident |
 | `auth:expired` | Le client concerné | Jeton expiré, la connexion va être coupée |
@@ -238,8 +238,11 @@ Toutes les notifications contiennent `data.type` et `data.notificationId`, l'ide
 | Un chauffeur signale un incident | Étudiants ayant la ligne en favori | `{ type: "INCIDENT", notificationId, incidentId, routeId }` |
 | Un administrateur change le statut d'un incident | Auteur du signalement | `{ type: "INCIDENT", notificationId, incidentId, status }` |
 | Un administrateur publie une annonce | Étudiants, chauffeurs, ou tous | `{ type: "ANNOUNCEMENT", notificationId }` |
+| Un chauffeur démarre un trajet | Étudiants ayant la ligne en favori | `{ type: "TRIP_STARTED", notificationId, tripId, routeId, busId }` |
+| Le bus passe à moins de 500 m d'un arrêt | Étudiants ayant l'arrêt en favori | `{ type: "BUS_APPROACHING", notificationId, tripId, routeId, busId, stopId }` |
+| Un administrateur annule un trajet en cours | Étudiants ayant la ligne en favori | `{ type: "LINE_INTERRUPTED", notificationId, tripId, routeId, busId }` |
 
-Utilisez `data.type` pour choisir l'écran à ouvrir. Les types `BUS_APPROACHING`, `DELAY` et `LINE_INTERRUPTED` sont déjà prévus mais ne sont pas encore envoyés. Si l'app reçoit un type qu'elle ne connaît pas, elle doit ouvrir l'écran des notifications.
+Utilisez `data.type` pour choisir l'écran à ouvrir. L'alerte `BUS_APPROACHING` n'est envoyée qu'**une fois par trajet et par arrêt**. Le type `DELAY` est déjà prévu mais n'est pas encore envoyé. Si l'app reçoit un type qu'elle ne connaît pas, elle doit ouvrir l'écran des notifications.
 
 ### Historique dans l'app
 
