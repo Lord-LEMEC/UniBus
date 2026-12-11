@@ -303,7 +303,24 @@ Pour tester le temps réel sans l'app, des scripts sont fournis dans `scripts/` 
 | Commande | Rôle |
 |---|---|
 | `npm test` | Tests unitaires |
-| `npm run test:e2e` | Tests de bout en bout |
+| `npm run test:e2e` | Tests de bout en bout (voir ci-dessous) |
 | `npm run lint` | Analyse statique (oxlint) |
 
 Sans `FIREBASE_SERVICE_ACCOUNT_BASE64`, le serveur démarre normalement : les notifications sont enregistrées en base, mais aucune notification push n'est envoyée.
+
+### Tests e2e
+
+Les tests e2e démarrent l'application complète sur une vraie base PostGIS. Ils couvrent l'authentification et le cycle de vie des trajets.
+
+Ils lisent la base dans `E2E_DATABASE_URL`, jamais dans `DATABASE_URL`, et refusent toute base qui n'est pas locale : ils créent et suppriment des données. Les migrations sont appliquées automatiquement au lancement. Chaque fichier de test crée ses propres données et les supprime à la fin. Redis et Firebase sont désactivés.
+
+```bash
+docker run -d --rm --name unibus-e2e -e POSTGRES_USER=e2e -e POSTGRES_PASSWORD=e2e \
+  -e POSTGRES_DB=unibus_e2e -p 55433:5432 postgis/postgis:16-3.4
+
+E2E_DATABASE_URL=postgresql://e2e:e2e@localhost:55433/unibus_e2e npm run test:e2e
+
+docker stop unibus-e2e   # le conteneur est supprimé à l'arrêt
+```
+
+Sous PowerShell, définissez la variable avant de lancer la commande : `$env:E2E_DATABASE_URL = "postgresql://e2e:e2e@localhost:55433/unibus_e2e"`.

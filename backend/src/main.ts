@@ -1,8 +1,8 @@
-import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
 import { CorsIoAdapter } from './common/cors/cors-io.adapter';
 import { corsOrigins } from './common/cors/cors-origins';
 
@@ -13,10 +13,7 @@ async function bootstrap() {
   // Sans cela, tous les clients auraient l'adresse du proxy et partageraient la même limite de débit.
   app.set('trust proxy', 1);
 
-  app.setGlobalPrefix('api/v1');
-  app.useGlobalPipes(
-    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
-  );
+  configureApp(app);
 
   // CORS : liste d'origines dans CORS_ORIGINS, partagée avec Socket.IO
   app.enableCors({
