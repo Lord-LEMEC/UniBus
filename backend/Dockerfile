@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---------- Étape 1 : compilation ----------
-FROM node:22-bookworm-slim AS build
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openssl ca-certificates python3 make g++ \
@@ -19,7 +19,7 @@ COPY src ./src
 RUN npm run build
 
 # ---------- Étape 2 : image d'exécution ----------
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production
 RUN apt-get update \
