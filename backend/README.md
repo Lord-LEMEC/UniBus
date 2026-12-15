@@ -296,6 +296,8 @@ npm run start:dev                    # http://localhost:3000/api/v1, Swagger sur
 
 La commande `seed` crée trois comptes de démonstration : `etudiant.demo@unibus.test`, `chauffeur.demo@unibus.test` et `admin.demo@unibus.test`. Leur mot de passe est la valeur de `SEED_PASSWORD` dans `.env`.
 
+La ligne réelle **Bingerville – Corniche** (14 arrêts) s'importe avec `npx tsx prisma/lines/bingerville-corniche.ts`. Le script peut être relancé sans créer de doublons : il met à jour les arrêts et le tracé.
+
 Pour tester le temps réel sans l'app, des scripts sont fournis dans `scripts/` :
 - `simulate-driver.js` simule un chauffeur qui envoie des positions ;
 - `watch-bus.js` et `watch-incidents.js` affichent les événements Socket.IO reçus.
