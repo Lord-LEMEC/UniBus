@@ -59,7 +59,7 @@ async function main() {
         FROM route_stops rs JOIN stops s ON s.id = rs.stop_id
         WHERE rs.route_id = ${ROUTE_ID}::uuid
       ) WHERE id = ${ROUTE_ID}::uuid`;
-  });
+  }, { maxWait: 30_000, timeout: 120_000 }); // base distante (Oregon) : les délais par défaut de 2 s et 5 s sont trop courts
   console.log(`Ligne Bingerville – Corniche à jour (${STOPS.length} arrêts).`);
 }
 
